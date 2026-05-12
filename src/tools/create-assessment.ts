@@ -214,6 +214,93 @@ export function buildCodeTestAssessment(
   };
 }
 
+// ── Fill in the Blanks ──────────────────────────────────────────────────────
+
+const FITB_BLANK_RE = /<<<(.+?)>>>/g;
+
+export function parseFitbText(raw: string): {
+  blank: string[];
+  text: Array<string | 0>;
+} {
+  const blank: string[] = [];
+  const text: Array<string | 0> = [];
+  let pos = 0;
+  for (const m of raw.matchAll(FITB_BLANK_RE)) {
+    if (m.index !== undefined && m.index > pos) {
+      text.push(raw.slice(pos, m.index));
+    }
+    text.push(0);
+    blank.push(m[1]!);
+    pos = (m.index ?? 0) + m[0].length;
+  }
+  if (pos < raw.length) text.push(raw.slice(pos));
+  return { blank, text };
+}
+
+export const fitbPayloadSchema = z
+  .object({
+    name: z.string().default(''),
+    instructions: z.string().min(1),
+    text: z.string().min(1),
+    show_name: z.boolean().default(true),
+    show_values: z.boolean().default(true),
+    distractors: z.string().default(''),
+    tags: z.array(tagSchema).optional(),
+    blooms: z.string().default(''),
+    lo: z.string().default(''),
+    guidance: z.string().default(''),
+    max_attempts: z.number().int().positive().default(1),
+    points: z.number().int().nonnegative().default(20),
+    partial_points: z.boolean().default(false),
+  })
+  .refine((p) => /<<<.+?>>>/.test(p.text), {
+    message: 'fill-in-the-blanks text must contain at least one <<<answer>>> marker',
+    path: ['text'],
+  });
+
+export type FitbPayload = z.infer<typeof fitbPayloadSchema>;
+
+export interface FitbAssessmentJson {
+  type: 'fill-in-the-blanks';
+  taskId: string;
+  source: Record<string, unknown>;
+}
+
+export function buildFitbAssessment(
+  raw: unknown,
+  taskId: string = generateTaskId('fill-in-the-blanks'),
+): FitbAssessmentJson {
+  const p = fitbPayloadSchema.parse(raw);
+  const tokens = parseFitbText(p.text);
+  return {
+    type: 'fill-in-the-blanks',
+    taskId,
+    source: {
+      name: p.name,
+      showName: p.show_name,
+      instructions: p.instructions,
+      showValues: p.show_values,
+      text: p.text,
+      distractors: p.distractors,
+      metadata: {
+        tags: ensureAssessmentTag(p.tags, 'fill-in-the-blanks'),
+        files: [],
+        opened: [],
+      },
+      bloomsObjectiveLevel: p.blooms,
+      learningObjectives: p.lo,
+      guidance: p.guidance,
+      showGuidanceAfterResponseOption: { type: 'Attempts', passedFrom: 1 },
+      maxAttemptsCount: p.max_attempts,
+      showExpectedAnswerOption: { type: 'Always' },
+      points: p.points,
+      arePartialPointsAllowed: p.partial_points,
+      useMaximumScore: false,
+      tokens: { ...tokens, regexPositions: [] },
+    },
+  };
+}
+
 // ── Dispatcher ──────────────────────────────────────────────────────────────
 
 export const createAssessmentInputSchema = z.discriminatedUnion('type', [
@@ -224,6 +311,11 @@ export const createAssessmentInputSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('code-output-compare'),
+    workspace: z.string().min(1),
+    payload: z.unknown(),
+  }),
+  z.object({
+    type: z.literal('fill-in-the-blanks'),
     workspace: z.string().min(1),
     payload: z.unknown(),
   }),
@@ -241,7 +333,7 @@ export async function createAssessmentHandler(
   const input = createAssessmentInputSchema.parse(raw);
   const { assessments, workspace } = resolveCodioPaths({ directory: input.workspace });
 
-  let json: McqAssessmentJson | CodeTestAssessmentJson;
+  let json: McqAssessmentJson | CodeTestAssessmentJson | FitbAssessmentJson;
   let name: string;
   let codeStarter: { path: string; content: string } | null = null;
 
@@ -260,6 +352,10 @@ export async function createAssessmentHandler(
         content: parsed.starter_file_content,
       };
     }
+  } else if (input.type === 'fill-in-the-blanks') {
+    const taskId = generateTaskId('fill-in-the-blanks');
+    json = buildFitbAssessment(input.payload, taskId);
+    name = (json.source.name as string) || taskId;
   } else {
     throw new Error(`unsupported assessment type: ${(input as { type: string }).type}`);
   }

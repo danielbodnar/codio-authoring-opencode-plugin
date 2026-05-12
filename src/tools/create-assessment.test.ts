@@ -112,6 +112,48 @@ describe('createAssessmentHandler — mcq', () => {
   });
 });
 
+describe('createAssessmentHandler — fill-in-the-blanks', () => {
+  test('parses <<<...>>> markers into tokens', async () => {
+    const ws = makeWorkspace();
+    try {
+      const result = await createAssessmentHandler({
+        type: 'fill-in-the-blanks',
+        workspace: ws,
+        payload: {
+          instructions: 'Fill it in',
+          text: 'The capital of France is <<<Paris>>> and <<<EU>>>.',
+        },
+      });
+      const parsed = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+      expect(parsed.source.tokens.blank).toEqual(['Paris', 'EU']);
+      expect(parsed.source.tokens.text).toEqual([
+        'The capital of France is ',
+        0,
+        ' and ',
+        0,
+        '.',
+      ]);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('rejects text with no markers', async () => {
+    const ws = makeWorkspace();
+    try {
+      await expect(
+        createAssessmentHandler({
+          type: 'fill-in-the-blanks',
+          workspace: ws,
+          payload: { instructions: 'x', text: 'no blanks here' },
+        }),
+      ).rejects.toThrow(/<<<answer>>>/);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('createAssessmentHandler — code-output-compare', () => {
   test('writes assessment JSON with sequence and starter file', async () => {
     const ws = makeWorkspace();
