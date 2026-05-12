@@ -3,12 +3,12 @@
 # startup.sh) so opencode + the codio-authoring plugin are installed on
 # container boot.
 #
-# The plugin is published to npm as `@codio/authoring-opencode`. Installing
+# The plugin is published to npm as `@codio-ai/authoring-opencode`. Installing
 # it via `npm install -g` runs a postinstall script that registers the plugin
 # wrapper and copies skills into ~/.config/opencode/. No build step required.
 set -euo pipefail
 
-PLUGIN_PACKAGE="@codio/authoring-opencode"
+PLUGIN_PACKAGE="@codio-ai/authoring-opencode"
 PLUGIN_VERSION="${CODIO_PLUGIN_VERSION:-latest}"
 
 # ── opencode ────────────────────────────────────────────────────────────────
