@@ -1,9 +1,9 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { z } from 'zod';
 import { resolveCodioPaths } from '../utils/codio-paths';
-import { isUuidV4 } from '../utils/uuid';
 import { ANY_TASKID_RE } from '../utils/taskid';
+import { isUuidV4 } from '../utils/uuid';
 
 export const validateGuideInputSchema = z.object({
   workspace: z.string().min(1),
@@ -152,7 +152,10 @@ export async function validateGuideHandler(
   if (existsSync(assessments)) {
     for (const f of walkJsonFiles(assessments)) {
       if (!f.endsWith('.json')) continue;
-      const expected = f.split('/').pop()!.replace(/\.json$/, '');
+      const expected = f
+        .split('/')
+        .pop()!
+        .replace(/\.json$/, '');
       let parsed: { taskId?: string } | undefined;
       try {
         parsed = JSON.parse(readFileSync(f, 'utf8'));

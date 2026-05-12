@@ -1,10 +1,10 @@
 import type { PluginConfig } from '../config';
-import type { AgentDefinition } from './types';
+import { createAssessmentAuthorAgent } from './assessment-author';
 import { createCodioOrchestratorAgent } from './orchestrator';
 import { createOutlineArchitectAgent } from './outline-architect';
 import { createPageAuthorAgent } from './page-author';
-import { createAssessmentAuthorAgent } from './assessment-author';
 import { createSourceIngesterAgent } from './source-ingester';
+import type { AgentDefinition } from './types';
 import { createValidatorAgent } from './validator';
 
 type AgentFactory = (
@@ -21,12 +21,36 @@ interface FactoryEntry {
 }
 
 const FACTORIES: FactoryEntry[] = [
-  { name: 'codio-orchestrator', factory: createCodioOrchestratorAgent, defaultModelTier: 'primary' },
-  { name: 'outline-architect', factory: createOutlineArchitectAgent as AgentFactory, defaultModelTier: 'primary' },
-  { name: 'page-author', factory: createPageAuthorAgent as AgentFactory, defaultModelTier: 'primary' },
-  { name: 'assessment-author', factory: createAssessmentAuthorAgent as AgentFactory, defaultModelTier: 'primary' },
-  { name: 'source-ingester', factory: createSourceIngesterAgent as AgentFactory, defaultModelTier: 'cheap' },
-  { name: 'validator', factory: createValidatorAgent as AgentFactory, defaultModelTier: 'primary' },
+  {
+    name: 'codio-orchestrator',
+    factory: createCodioOrchestratorAgent,
+    defaultModelTier: 'primary',
+  },
+  {
+    name: 'outline-architect',
+    factory: createOutlineArchitectAgent as AgentFactory,
+    defaultModelTier: 'primary',
+  },
+  {
+    name: 'page-author',
+    factory: createPageAuthorAgent as AgentFactory,
+    defaultModelTier: 'primary',
+  },
+  {
+    name: 'assessment-author',
+    factory: createAssessmentAuthorAgent as AgentFactory,
+    defaultModelTier: 'primary',
+  },
+  {
+    name: 'source-ingester',
+    factory: createSourceIngesterAgent as AgentFactory,
+    defaultModelTier: 'cheap',
+  },
+  {
+    name: 'validator',
+    factory: createValidatorAgent as AgentFactory,
+    defaultModelTier: 'primary',
+  },
 ];
 
 export function getDisabledAgents(config: PluginConfig): Set<string> {

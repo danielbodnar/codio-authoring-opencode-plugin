@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  type AssessmentType,
   generateTaskId,
   isTaskId,
   parseTaskIdType,
-  type AssessmentType,
 } from './taskid';
 
 describe('generateTaskId', () => {
@@ -47,9 +47,15 @@ describe('isTaskId', () => {
 
 describe('parseTaskIdType', () => {
   test('extracts the assessment type from a valid id', () => {
-    expect(parseTaskIdType('multiple-choice-1234567890')).toBe('multiple-choice');
-    expect(parseTaskIdType('code-output-compare-1234567890')).toBe('code-output-compare');
-    expect(parseTaskIdType('fill-in-the-blanks-1234567890')).toBe('fill-in-the-blanks');
+    expect(parseTaskIdType('multiple-choice-1234567890')).toBe(
+      'multiple-choice',
+    );
+    expect(parseTaskIdType('code-output-compare-1234567890')).toBe(
+      'code-output-compare',
+    );
+    expect(parseTaskIdType('fill-in-the-blanks-1234567890')).toBe(
+      'fill-in-the-blanks',
+    );
   });
 
   test('returns null on malformed input', () => {

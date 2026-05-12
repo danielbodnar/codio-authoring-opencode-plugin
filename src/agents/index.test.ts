@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { createAgents, getAgentConfigs, getDisabledAgents } from './index';
 import type { PluginConfig } from '../config';
+import { createAgents, getAgentConfigs, getDisabledAgents } from './index';
 
 function cfg(overrides: Partial<PluginConfig> = {}): PluginConfig {
   return {
@@ -32,7 +32,9 @@ describe('createAgents', () => {
   test('applies cheap model to source-ingester by default', () => {
     const a = createAgents(cfg());
     const ingester = a.find((x) => x.name === 'source-ingester')!;
-    expect(ingester.config.model).toBe('us.anthropic.claude-haiku-4-5-20251001-v1:0');
+    expect(ingester.config.model).toBe(
+      'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    );
   });
 
   test('applies primary model to other agents by default', () => {
@@ -45,7 +47,10 @@ describe('createAgents', () => {
     const a = createAgents(
       cfg({
         agents: {
-          'page-author': { model: 'us.anthropic.claude-opus-4-7', temperature: 0.5 },
+          'page-author': {
+            model: 'us.anthropic.claude-opus-4-7',
+            temperature: 0.5,
+          },
         },
       }),
     );
@@ -58,7 +63,9 @@ describe('createAgents', () => {
     const a = createAgents(cfg({ disabledAgents: ['source-ingester'] }));
     expect(a.map((x) => x.name)).not.toContain('source-ingester');
     const orchestrator = a.find((x) => x.name === 'codio-orchestrator')!;
-    expect(orchestrator.config.prompt as string).not.toContain('@source-ingester');
+    expect(orchestrator.config.prompt as string).not.toContain(
+      '@source-ingester',
+    );
   });
 });
 

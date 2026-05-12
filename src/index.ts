@@ -29,9 +29,9 @@ const CodioAuthoringPlugin = (async (ctx: { directory: string }) => {
         opencodeConfig.agent = { ...agents };
       } else {
         for (const [name, pluginAgent] of Object.entries(agents)) {
-          const existing = (opencodeConfig.agent as Record<string, unknown>)[name] as
-            | Record<string, unknown>
-            | undefined;
+          const existing = (opencodeConfig.agent as Record<string, unknown>)[
+            name
+          ] as Record<string, unknown> | undefined;
           (opencodeConfig.agent as Record<string, unknown>)[name] = existing
             ? { ...(pluginAgent as Record<string, unknown>), ...existing }
             : { ...(pluginAgent as Record<string, unknown>) };
@@ -42,7 +42,8 @@ const CodioAuthoringPlugin = (async (ctx: { directory: string }) => {
       if (!opencodeConfig.command) opencodeConfig.command = {};
       (opencodeConfig.command as Record<string, unknown>)['validate-guide'] = {
         template: 'Call the validate_guide tool for the current workspace',
-        description: 'Run structural validation on the current Codio assignment',
+        description:
+          'Run structural validation on the current Codio assignment',
       };
     },
 
@@ -60,22 +61,29 @@ const CodioAuthoringPlugin = (async (ctx: { directory: string }) => {
       input: { sessionID?: string },
       output: { system: string[] },
     ): Promise<void> => {
-      const agentName = input.sessionID ? sessionAgentMap.get(input.sessionID) : undefined;
+      const agentName = input.sessionID
+        ? sessionAgentMap.get(input.sessionID)
+        : undefined;
       if (agentName !== 'codio-orchestrator') return;
       const already = output.system.some(
-        (s) => typeof s === 'string' && s.includes('Codio Authoring Orchestrator'),
+        (s) =>
+          typeof s === 'string' && s.includes('Codio Authoring Orchestrator'),
       );
       if (already) return;
-      const orchestratorDef = agentDefs.find((a) => a.name === 'codio-orchestrator');
+      const orchestratorDef = agentDefs.find(
+        (a) => a.name === 'codio-orchestrator',
+      );
       const orchestratorPrompt =
         typeof orchestratorDef?.config?.prompt === 'string'
           ? orchestratorDef.config.prompt
           : buildOrchestratorPrompt(disabledAgents);
-      output.system[0] = orchestratorPrompt + (output.system[0] ? `\n\n${output.system[0]}` : '');
+      output.system[0] =
+        orchestratorPrompt +
+        (output.system[0] ? `\n\n${output.system[0]}` : '');
     },
   };
 }) as unknown as Plugin;
 
 export default CodioAuthoringPlugin;
 
-export type { PluginConfig, AgentOverride } from './config';
+export type { AgentOverride, PluginConfig } from './config';

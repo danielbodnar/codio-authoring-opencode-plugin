@@ -1,8 +1,8 @@
-import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { resolveCodioPaths } from '../utils/codio-paths';
-import { generateTaskId, type AssessmentType } from '../utils/taskid';
+import { type AssessmentType, generateTaskId } from '../utils/taskid';
 import { generateUuidV4 } from '../utils/uuid';
 
 const ASSESSMENT_TYPE_TAG: Record<AssessmentType, string> = {
@@ -36,7 +36,9 @@ export const mcqPayloadSchema = z
     name: z.string().default(''),
     instructions: z.string().min(1),
     answers: z
-      .array(z.object({ answer: z.string(), correct: z.boolean().default(false) }))
+      .array(
+        z.object({ answer: z.string(), correct: z.boolean().default(false) }),
+      )
       .min(1),
     multiple_response: z.boolean().default(false),
     randomize: z.boolean().default(true),
@@ -254,7 +256,8 @@ export const fitbPayloadSchema = z
     partial_points: z.boolean().default(false),
   })
   .refine((p) => /<<<.+?>>>/.test(p.text), {
-    message: 'fill-in-the-blanks text must contain at least one <<<answer>>> marker',
+    message:
+      'fill-in-the-blanks text must contain at least one <<<answer>>> marker',
     path: ['text'],
   });
 
@@ -331,7 +334,9 @@ export async function createAssessmentHandler(
   raw: unknown,
 ): Promise<CreateAssessmentResult> {
   const input = createAssessmentInputSchema.parse(raw);
-  const { assessments, workspace } = resolveCodioPaths({ directory: input.workspace });
+  const { assessments, workspace } = resolveCodioPaths({
+    directory: input.workspace,
+  });
 
   let json: McqAssessmentJson | CodeTestAssessmentJson | FitbAssessmentJson;
   let name: string;
@@ -357,13 +362,17 @@ export async function createAssessmentHandler(
     json = buildFitbAssessment(input.payload, taskId);
     name = (json.source.name as string) || taskId;
   } else {
-    throw new Error(`unsupported assessment type: ${(input as { type: string }).type}`);
+    throw new Error(
+      `unsupported assessment type: ${(input as { type: string }).type}`,
+    );
   }
 
   const jsonPath = join(assessments, `${json.taskId}.json`);
   // Atomic write — flag 'wx' fails if file already exists (avoids taskId collision)
   try {
-    writeFileSync(jsonPath, `${JSON.stringify(json, null, 2)}\n`, { flag: 'wx' });
+    writeFileSync(jsonPath, `${JSON.stringify(json, null, 2)}\n`, {
+      flag: 'wx',
+    });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
       throw new Error(`taskId collision at ${jsonPath}`);

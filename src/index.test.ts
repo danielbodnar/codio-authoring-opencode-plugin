@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import CodioAuthoringPlugin from './index';
 
 function makeCtx() {
@@ -21,7 +21,9 @@ describe('CodioAuthoringPlugin', () => {
   test('returns plugin object with agent, tool, config', async () => {
     const ctx = makeCtx();
     try {
-      const plugin = await (CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>)(ctx);
+      const plugin = await (
+        CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>
+      )(ctx);
       const p = plugin as {
         name: string;
         agent: Record<string, unknown>;
@@ -50,7 +52,9 @@ describe('CodioAuthoringPlugin', () => {
   test('config hook sets default_agent to codio-orchestrator unconditionally', async () => {
     const ctx = makeCtx();
     try {
-      const plugin = (await (CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>)(ctx)) as {
+      const plugin = (await (
+        CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>
+      )(ctx)) as {
         config: (oc: Record<string, unknown>) => Promise<void>;
       };
       const oc: Record<string, unknown> = {};
@@ -64,7 +68,9 @@ describe('CodioAuthoringPlugin', () => {
   test('config hook preserves user-supplied agent fields (shallow merge user-wins)', async () => {
     const ctx = makeCtx();
     try {
-      const plugin = (await (CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>)(ctx)) as {
+      const plugin = (await (
+        CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>
+      )(ctx)) as {
         config: (oc: Record<string, unknown>) => Promise<void>;
       };
       const oc = {
@@ -73,7 +79,12 @@ describe('CodioAuthoringPlugin', () => {
         },
       };
       await plugin.config(oc);
-      const merged = (oc.agent as Record<string, { permission?: Record<string, string> } | undefined>)['page-author'];
+      const merged = (
+        oc.agent as Record<
+          string,
+          { permission?: Record<string, string> } | undefined
+        >
+      )['page-author'];
       // User's permission wins
       expect(merged?.permission?.read).toBe('deny');
     } finally {
@@ -84,7 +95,9 @@ describe('CodioAuthoringPlugin', () => {
   test('config hook registers /validate-guide command', async () => {
     const ctx = makeCtx();
     try {
-      const plugin = (await (CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>)(ctx)) as {
+      const plugin = (await (
+        CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>
+      )(ctx)) as {
         config: (oc: Record<string, unknown>) => Promise<void>;
       };
       const oc: Record<string, unknown> = {};

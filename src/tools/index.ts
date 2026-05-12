@@ -1,7 +1,10 @@
 import { tool } from '@opencode-ai/plugin';
 import { createAssessmentHandler } from './create-assessment';
 import { createPageHandler, createPageInputSchema } from './create-page';
-import { validateGuideHandler, validateGuideInputSchema } from './validate-guide';
+import {
+  validateGuideHandler,
+  validateGuideInputSchema,
+} from './validate-guide';
 
 // ── create_page ──────────────────────────────────────────────────────────────
 
@@ -26,8 +29,13 @@ export const create_assessment = tool({
     type: tool.schema
       .enum(['multiple-choice', 'code-output-compare', 'fill-in-the-blanks'])
       .describe('Assessment type'),
-    workspace: tool.schema.string().min(1).describe('Absolute path to the Codio workspace root'),
-    payload: tool.schema.unknown().describe('Assessment payload object (type-specific fields)'),
+    workspace: tool.schema
+      .string()
+      .min(1)
+      .describe('Absolute path to the Codio workspace root'),
+    payload: tool.schema
+      .unknown()
+      .describe('Assessment payload object (type-specific fields)'),
   },
   async execute(args) {
     return JSON.stringify(await createAssessmentHandler(args));

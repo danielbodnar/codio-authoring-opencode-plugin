@@ -10,7 +10,9 @@ describe('resolveCodioPaths', () => {
     expect(paths.assessments).toBe('/workspace/.guides/assessments');
     expect(paths.secure).toBe('/workspace/.guides/secure');
     expect(paths.materials).toBe('/workspace/.guides/secure/materials');
-    expect(paths.pluginDir).toBe('/workspace/.guides/secure/codio-authoring-opencode');
+    expect(paths.pluginDir).toBe(
+      '/workspace/.guides/secure/codio-authoring-opencode',
+    );
   });
 
   test('handles trailing slash gracefully', () => {

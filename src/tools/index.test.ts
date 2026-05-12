@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { tools, create_page, create_assessment, validate_guide } from './index';
+import { create_assessment, create_page, tools, validate_guide } from './index';
 
 describe('tools barrel', () => {
   test('exports three tools', () => {

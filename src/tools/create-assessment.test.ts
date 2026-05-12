@@ -1,9 +1,19 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { buildMcqAssessment, createAssessmentHandler } from './create-assessment';
+import { join } from 'node:path';
 import { isTaskId } from '../utils/taskid';
+import {
+  buildMcqAssessment,
+  createAssessmentHandler,
+} from './create-assessment';
 
 function makeWorkspace(): string {
   const dir = mkdtempSync(join(tmpdir(), 'codio-create-assessment-'));
@@ -178,7 +188,9 @@ describe('createAssessmentHandler — code-output-compare', () => {
       expect(parsed.source.sequence).toHaveLength(2);
       expect(parsed.source.command).toBe('python solution.py');
       expect(parsed.source.metadata.files).toEqual(['solution.py']);
-      expect(readFileSync(join(ws, 'solution.py'), 'utf8')).toContain('write your solution');
+      expect(readFileSync(join(ws, 'solution.py'), 'utf8')).toContain(
+        'write your solution',
+      );
     } finally {
       rmSync(ws, { recursive: true, force: true });
     }

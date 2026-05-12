@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { buildPageJson, type CreatePageInput } from './create-page';
 import { isUuidV4 } from '../utils/uuid';
+import { buildPageJson, type CreatePageInput } from './create-page';
 
 const baseInput: CreatePageInput = {
   workspace: '/tmp/ws',
@@ -45,7 +45,8 @@ describe('buildPageJson', () => {
 
   test('empty learningObjectives array becomes empty string', () => {
     expect(
-      buildPageJson({ ...baseInput, learningObjectives: [] }).learningObjectives,
+      buildPageJson({ ...baseInput, learningObjectives: [] })
+        .learningObjectives,
     ).toBe('');
   });
 
@@ -72,10 +73,17 @@ describe('buildPageJson', () => {
   });
 });
 
-import { writeFileSync, mkdirSync, rmSync, existsSync, readFileSync, mkdtempSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { writeCreatedPage, createPageHandler } from './create-page';
+import { join } from 'node:path';
+import { createPageHandler, writeCreatedPage } from './create-page';
 
 function makeWorkspace(): string {
   const dir = mkdtempSync(join(tmpdir(), 'codio-create-page-'));
@@ -172,9 +180,16 @@ describe('createPageHandler', () => {
         createPageHandler({ ...baseInput, workspace: ws }),
       ).rejects.toThrow(/stem already exists/);
       // The pre-existing .md should be untouched
-      expect(readFileSync(join(ws, '.guides', 'content', `${baseInput.stem}.md`), 'utf8')).toBe('# pre-existing');
+      expect(
+        readFileSync(
+          join(ws, '.guides', 'content', `${baseInput.stem}.md`),
+          'utf8',
+        ),
+      ).toBe('# pre-existing');
       // No .json should have been created
-      expect(existsSync(join(ws, '.guides', 'content', `${baseInput.stem}.json`))).toBe(false);
+      expect(
+        existsSync(join(ws, '.guides', 'content', `${baseInput.stem}.json`)),
+      ).toBe(false);
     } finally {
       rmSync(ws, { recursive: true, force: true });
     }

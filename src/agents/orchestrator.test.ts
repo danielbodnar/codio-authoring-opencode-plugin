@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { buildOrchestratorPrompt, createCodioOrchestratorAgent } from './orchestrator';
+import {
+  buildOrchestratorPrompt,
+  createCodioOrchestratorAgent,
+} from './orchestrator';
 
 describe('buildOrchestratorPrompt', () => {
   test('contains all required sections', () => {

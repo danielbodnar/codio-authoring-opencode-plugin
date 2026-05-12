@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadPluginConfig, type PluginConfig } from './index';
 
 function makeDir(): string {
@@ -14,7 +14,9 @@ describe('loadPluginConfig', () => {
     try {
       const cfg = loadPluginConfig(dir);
       expect(cfg.defaultModels.primary).toBe('us.anthropic.claude-sonnet-4-6');
-      expect(cfg.defaultModels.cheap).toBe('us.anthropic.claude-haiku-4-5-20251001-v1:0');
+      expect(cfg.defaultModels.cheap).toBe(
+        'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+      );
       expect(cfg.agents).toEqual({});
       expect(cfg.disabledAgents).toEqual([]);
     } finally {
@@ -37,7 +39,9 @@ describe('loadPluginConfig', () => {
       );
       const cfg = loadPluginConfig(dir);
       expect(cfg.defaultModels.primary).toBe('us.anthropic.claude-opus-4-7');
-      expect(cfg.defaultModels.cheap).toBe('us.anthropic.claude-haiku-4-5-20251001-v1:0');
+      expect(cfg.defaultModels.cheap).toBe(
+        'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+      );
       expect(cfg.disabledAgents).toEqual(['source-ingester']);
       expect(cfg.agents['codio-orchestrator']?.temperature).toBe(0.2);
     } finally {
@@ -48,7 +52,10 @@ describe('loadPluginConfig', () => {
   test('rejects malformed config', () => {
     const dir = makeDir();
     try {
-      writeFileSync(join(dir, 'codio-authoring.json'), '{ "agents": "not an object" }');
+      writeFileSync(
+        join(dir, 'codio-authoring.json'),
+        '{ "agents": "not an object" }',
+      );
       expect(() => loadPluginConfig(dir)).toThrow();
     } finally {
       rmSync(dir, { recursive: true, force: true });

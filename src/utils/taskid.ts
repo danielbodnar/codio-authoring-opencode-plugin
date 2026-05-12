@@ -11,9 +11,7 @@ export const ASSESSMENT_TYPES: AssessmentType[] = [
   'fill-in-the-blanks',
 ];
 
-const TASKID_RE = new RegExp(
-  `^(${ASSESSMENT_TYPES.join('|')})-[1-9][0-9]{9}$`,
-);
+const TASKID_RE = new RegExp(`^(${ASSESSMENT_TYPES.join('|')})-[1-9][0-9]{9}$`);
 
 // Type-agnostic regex used by validator to detect *any* type prefix.
 // Updating ASSESSMENT_TYPES extends both generators and detection.
@@ -24,9 +22,7 @@ export const ANY_TASKID_RE = new RegExp(
 
 export function generateTaskId(type: AssessmentType): string {
   const first = randomInt(1, 10);
-  const rest = randomInt(0, 1_000_000_000)
-    .toString()
-    .padStart(9, '0');
+  const rest = randomInt(0, 1_000_000_000).toString().padStart(9, '0');
   return `${type}-${first}${rest}`;
 }
 

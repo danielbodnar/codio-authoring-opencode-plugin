@@ -1,8 +1,8 @@
-import { writeFileSync, unlinkSync } from 'node:fs';
+import { unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { generateUuidV4 } from '../utils/uuid';
 import { resolveCodioPaths } from '../utils/codio-paths';
+import { generateUuidV4 } from '../utils/uuid';
 
 export const PAGE_TYPES = [
   'intro',
@@ -94,7 +94,9 @@ export function writeCreatedPage(
   const jsonPath = join(targetDir, `${input.stem}.json`);
   const mdPath = join(targetDir, `${input.stem}.md`);
   try {
-    writeFileSync(jsonPath, `${JSON.stringify(json, null, 2)}\n`, { flag: 'wx' });
+    writeFileSync(jsonPath, `${JSON.stringify(json, null, 2)}\n`, {
+      flag: 'wx',
+    });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
       throw new Error(`stem already exists at ${targetDir}: ${input.stem}`);
@@ -105,7 +107,9 @@ export function writeCreatedPage(
     writeFileSync(mdPath, input.markdownBody, { flag: 'wx' });
   } catch (err) {
     // .md write failed: clean up the .json we just wrote
-    try { unlinkSync(jsonPath); } catch {}
+    try {
+      unlinkSync(jsonPath);
+    } catch {}
     if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
       throw new Error(`stem already exists at ${targetDir}: ${input.stem}`);
     }
