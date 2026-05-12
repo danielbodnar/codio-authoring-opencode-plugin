@@ -40,9 +40,38 @@ EOF
 
 See [`startup.sh.example`](startup.sh.example) for the full version, including version pinning via `CODIO_PLUGIN_REF=<branch-or-tag>`.
 
-## AWS credentials
+## AWS Bedrock setup
 
-The plugin's default models are AWS Bedrock cross-region inference profiles (`us.anthropic.claude-sonnet-4-6`, `us.anthropic.claude-haiku-4-5-20251001-v1:0`). Ensure the workspace has standard AWS env vars set — `AWS_REGION` plus either `AWS_PROFILE` or `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`. The plugin does not manage credentials.
+The plugin auto-registers two AWS Bedrock model definitions in opencode's provider config:
+
+| Plugin key | AWS Bedrock inference profile ID |
+|---|---|
+| `amazon-bedrock/sonnet-4-6` | `us.anthropic.claude-sonnet-4-6` |
+| `amazon-bedrock/haiku-4-5`  | `us.anthropic.claude-haiku-4-5-20251001-v1:0` |
+
+Override either by adding to your `opencode.json` (project-local) or `~/.config/opencode/config.json`:
+
+```jsonc
+{
+  "provider": {
+    "amazon-bedrock": {
+      "models": {
+        "sonnet-4-6": {
+          "id": "arn:aws:bedrock:us-east-1:xxx:application-inference-profile/yyy"
+        }
+      }
+    }
+  }
+}
+```
+
+Auth: set one of —
+
+- `AWS_BEARER_TOKEN_BEDROCK` (Bedrock-specific bearer token, simplest)
+- `AWS_PROFILE` (with `AWS_REGION`) — uses standard AWS CLI profile
+- `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` + `AWS_REGION`
+
+The plugin does not manage credentials; it relies on opencode's underlying AWS SDK to pick them up from the environment.
 
 ## Configuration
 
@@ -51,13 +80,15 @@ Plugin config (optional) lives at `<workspace>/codio-authoring.json`. All fields
 ```jsonc
 {
   "defaultModels": {
-    "primary": "us.anthropic.claude-sonnet-4-6",
-    "cheap": "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+    "primary": "amazon-bedrock/sonnet-4-6",
+    "cheap": "amazon-bedrock/haiku-4-5"
   },
   "disabledAgents": [],
   "agents": {
     "codio-orchestrator": {
-      "model": "us.anthropic.claude-opus-4-7",
+      // To use a custom model key, first add it to the bedrock models block in
+      // opencode.json: provider.amazon-bedrock.models.opus-4-7.id = <profile-id>
+      "model": "amazon-bedrock/opus-4-7",
       "temperature": 0.1
     }
   }

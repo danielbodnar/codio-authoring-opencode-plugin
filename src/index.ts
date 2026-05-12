@@ -2,6 +2,7 @@ import type { Plugin } from '@opencode-ai/plugin';
 import { createAgents, getAgentConfigs } from './agents';
 import { buildOrchestratorPrompt } from './agents/orchestrator';
 import { loadPluginConfig } from './config';
+import { DEFAULT_BEDROCK_MODELS } from './config/bedrock-models';
 import { tools } from './tools';
 
 // The SDK's Plugin type returns Promise<Hooks>, which doesn't include `name`
@@ -23,6 +24,21 @@ const CodioAuthoringPlugin = (async (ctx: { directory: string }) => {
     config: async (opencodeConfig: Record<string, unknown>) => {
       // Unconditional default_agent set per spec
       opencodeConfig.default_agent = 'codio-orchestrator';
+
+      // Auto-register the Bedrock models we use, if the user hasn't already.
+      // Never overwrite a user-supplied model definition; only fill gaps.
+      if (!opencodeConfig.provider) opencodeConfig.provider = {};
+      const providerRoot = opencodeConfig.provider as Record<string, unknown>;
+      if (!providerRoot['amazon-bedrock']) {
+        providerRoot['amazon-bedrock'] = { models: {} };
+      }
+      const bedrock = providerRoot['amazon-bedrock'] as { models?: Record<string, unknown> };
+      if (!bedrock.models) bedrock.models = {};
+      for (const [key, def] of Object.entries(DEFAULT_BEDROCK_MODELS)) {
+        if (!bedrock.models[key]) {
+          bedrock.models[key] = { ...def };
+        }
+      }
 
       // Per-agent shallow merge: plugin defaults first, user overrides last
       if (!opencodeConfig.agent) {

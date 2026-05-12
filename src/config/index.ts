@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 
-const DEFAULT_PRIMARY = 'us.anthropic.claude-sonnet-4-6';
-const DEFAULT_CHEAP = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
+const DEFAULT_PRIMARY = 'amazon-bedrock/sonnet-4-6';
+const DEFAULT_CHEAP = 'amazon-bedrock/haiku-4-5';
 
 export const agentOverrideSchema = z.object({
   model: z.string().optional(),

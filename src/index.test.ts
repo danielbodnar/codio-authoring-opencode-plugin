@@ -108,4 +108,53 @@ describe('CodioAuthoringPlugin', () => {
       ctx.cleanup();
     }
   });
+
+  test('config hook auto-registers amazon-bedrock models when missing', async () => {
+    const ctx = makeCtx();
+    try {
+      const plugin = (await (
+        CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>
+      )(ctx)) as {
+        config: (oc: Record<string, unknown>) => Promise<void>;
+      };
+      const oc: Record<string, unknown> = {};
+      await plugin.config(oc);
+      const provider = oc.provider as Record<string, { models: Record<string, { id: string }> }>;
+      const bedrock = provider['amazon-bedrock'];
+      expect(bedrock).toBeDefined();
+      expect(bedrock?.models['sonnet-4-6']?.id).toBe('us.anthropic.claude-sonnet-4-6');
+      expect(bedrock?.models['haiku-4-5']?.id).toBe('us.anthropic.claude-haiku-4-5-20251001-v1:0');
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  test('config hook does not overwrite user-defined bedrock models', async () => {
+    const ctx = makeCtx();
+    try {
+      const plugin = (await (
+        CodioAuthoringPlugin as unknown as (c: typeof ctx) => Promise<unknown>
+      )(ctx)) as {
+        config: (oc: Record<string, unknown>) => Promise<void>;
+      };
+      const oc: Record<string, unknown> = {
+        provider: {
+          'amazon-bedrock': {
+            models: {
+              'sonnet-4-6': { id: 'arn:aws:bedrock:us-east-1:xxx:custom' },
+            },
+          },
+        },
+      };
+      await plugin.config(oc);
+      const provider = oc.provider as Record<string, { models: Record<string, { id: string }> }>;
+      const bedrock = provider['amazon-bedrock'];
+      // User-supplied id is preserved
+      expect(bedrock?.models['sonnet-4-6']?.id).toBe('arn:aws:bedrock:us-east-1:xxx:custom');
+      // Haiku still auto-registered (gap-fill)
+      expect(bedrock?.models['haiku-4-5']?.id).toBe('us.anthropic.claude-haiku-4-5-20251001-v1:0');
+    } finally {
+      ctx.cleanup();
+    }
+  });
 });

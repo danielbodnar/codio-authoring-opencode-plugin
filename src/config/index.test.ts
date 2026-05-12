@@ -13,10 +13,8 @@ describe('loadPluginConfig', () => {
     const dir = makeDir();
     try {
       const cfg = loadPluginConfig(dir);
-      expect(cfg.defaultModels.primary).toBe('us.anthropic.claude-sonnet-4-6');
-      expect(cfg.defaultModels.cheap).toBe(
-        'us.anthropic.claude-haiku-4-5-20251001-v1:0',
-      );
+      expect(cfg.defaultModels.primary).toBe('amazon-bedrock/sonnet-4-6');
+      expect(cfg.defaultModels.cheap).toBe('amazon-bedrock/haiku-4-5');
       expect(cfg.agents).toEqual({});
       expect(cfg.disabledAgents).toEqual([]);
     } finally {
@@ -39,9 +37,7 @@ describe('loadPluginConfig', () => {
       );
       const cfg = loadPluginConfig(dir);
       expect(cfg.defaultModels.primary).toBe('us.anthropic.claude-opus-4-7');
-      expect(cfg.defaultModels.cheap).toBe(
-        'us.anthropic.claude-haiku-4-5-20251001-v1:0',
-      );
+      expect(cfg.defaultModels.cheap).toBe('amazon-bedrock/haiku-4-5');
       expect(cfg.disabledAgents).toEqual(['source-ingester']);
       expect(cfg.agents['codio-orchestrator']?.temperature).toBe(0.2);
     } finally {
