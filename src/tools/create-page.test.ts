@@ -138,9 +138,45 @@ describe('createPageHandler', () => {
     }
   });
 
-  test('rejects invalid input via zod', async () => {
+  test('createPageHandler rejects invalid input via zod (bad stem)', async () => {
+    const ws = makeWorkspace();
+    try {
+      await expect(
+        createPageHandler({ ...baseInput, workspace: ws, stem: 'NotKebab' }),
+      ).rejects.toThrow(/kebab-case/);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('createPageHandler rejects chapterFolder with traversal attempt', async () => {
     await expect(
-      createPageHandler({ ...baseInput, stem: 'NotKebab' }),
+      createPageHandler({ ...baseInput, chapterFolder: '../../escape' }),
     ).rejects.toThrow();
+  });
+
+  test('createPageHandler rejects chapterFolder with absolute path', async () => {
+    await expect(
+      createPageHandler({ ...baseInput, chapterFolder: '/etc/passwd' }),
+    ).rejects.toThrow();
+  });
+
+  test('createPageHandler rejects when md exists even though json does not', async () => {
+    const ws = makeWorkspace();
+    try {
+      writeFileSync(
+        join(ws, '.guides', 'content', `${baseInput.stem}.md`),
+        '# pre-existing',
+      );
+      await expect(
+        createPageHandler({ ...baseInput, workspace: ws }),
+      ).rejects.toThrow(/stem already exists/);
+      // The pre-existing .md should be untouched
+      expect(readFileSync(join(ws, '.guides', 'content', `${baseInput.stem}.md`), 'utf8')).toBe('# pre-existing');
+      // No .json should have been created
+      expect(existsSync(join(ws, '.guides', 'content', `${baseInput.stem}.json`))).toBe(false);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from 'node:fs';
+import { writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { generateUuidV4 } from '../utils/uuid';
@@ -26,7 +26,13 @@ export const createPageInputSchema = z
     learningObjectives: z.array(z.string()).default([]),
     files: z.array(z.string()).optional(),
     markdownBody: z.string(),
-    chapterFolder: z.string().optional(),
+    chapterFolder: z
+      .string()
+      .regex(
+        /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+        'chapterFolder must be a kebab-case directory name (no slashes, no ..)',
+      )
+      .optional(),
   })
   .refine(
     (v) => v.layout !== '2-panels-tree' || (v.files && v.files.length > 0),
@@ -87,8 +93,24 @@ export function writeCreatedPage(
   const json = buildPageJson(input);
   const jsonPath = join(targetDir, `${input.stem}.json`);
   const mdPath = join(targetDir, `${input.stem}.md`);
-  writeFileSync(jsonPath, `${JSON.stringify(json, null, 2)}\n`);
-  writeFileSync(mdPath, input.markdownBody);
+  try {
+    writeFileSync(jsonPath, `${JSON.stringify(json, null, 2)}\n`, { flag: 'wx' });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new Error(`stem already exists at ${targetDir}: ${input.stem}`);
+    }
+    throw err;
+  }
+  try {
+    writeFileSync(mdPath, input.markdownBody, { flag: 'wx' });
+  } catch (err) {
+    // .md write failed: clean up the .json we just wrote
+    try { unlinkSync(jsonPath); } catch {}
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new Error(`stem already exists at ${targetDir}: ${input.stem}`);
+    }
+    throw err;
+  }
   return { uuid: json.id, stem: input.stem, jsonPath, mdPath };
 }
 
@@ -96,16 +118,5 @@ export async function createPageHandler(
   raw: unknown,
 ): Promise<CreatePageResult> {
   const input = createPageInputSchema.parse(raw);
-  const { content } = resolveCodioPaths({ directory: input.workspace });
-  const targetDir = input.chapterFolder
-    ? join(content, input.chapterFolder)
-    : content;
-  const jsonPath = join(targetDir, `${input.stem}.json`);
-  const mdPath = join(targetDir, `${input.stem}.md`);
-  if (existsSync(jsonPath) || existsSync(mdPath)) {
-    throw new Error(
-      `stem already exists at ${targetDir}: ${input.stem}`,
-    );
-  }
   return writeCreatedPage(input.workspace, input.chapterFolder, input);
 }
