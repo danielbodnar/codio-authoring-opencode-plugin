@@ -11,15 +11,35 @@
       "types": "./dist/index.d.ts"
     }
   },
-  "files": ["dist", "src/skills", "README.md"],
+  "files": ["dist", "src/skills", "bin", "README.md", "LICENSE"],
+  "bin": {
+    "codio-authoring-register": "./bin/codio-authoring-register.js",
+    "codio-authoring-unregister": "./bin/codio-authoring-unregister.js"
+  },
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target node --format esm --external @opencode-ai/plugin --external @opencode-ai/sdk --external zod && tsc --emitDeclarationOnly",
+    "postinstall": "node ./bin/codio-authoring-register.js || true",
+    "preuninstall": "node ./bin/codio-authoring-unregister.js || true",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint .",
     "format": "biome format . --write",
     "check": "biome check --write .",
     "check:ci": "biome check ."
+  },
+  "keywords": ["opencode", "opencode-plugin", "codio", "assignment-authoring", "education"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/<owner>/codio-authoring-opencode.git"
+  },
+  "homepage": "https://github.com/<owner>/codio-authoring-opencode#readme",
+  "bugs": "https://github.com/<owner>/codio-authoring-opencode/issues",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "@opencode-ai/plugin": "^1.14.48",

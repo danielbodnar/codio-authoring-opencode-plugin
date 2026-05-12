@@ -4,50 +4,39 @@ An [opencode](https://opencode.ai) plugin for authoring Codio guide assignments.
 
 ## Install (per Codio workspace)
 
-Add to your workspace's `startup.sh`:
+Published on npm as [`codio-authoring-opencode`](https://www.npmjs.com/package/codio-authoring-opencode). Add to your workspace's `startup.sh`:
 
 ```bash
 # Install opencode if missing
 command -v opencode >/dev/null || curl -fsSL https://opencode.ai/install | bash
 
-# Install bun if missing (Codio boxes typically don't ship with it).
-# Bun's installer needs `unzip`, which Codio boxes also typically lack.
-if ! command -v bun >/dev/null; then
-  command -v unzip >/dev/null || sudo apt-get update -qq && sudo apt-get install -y -qq unzip
-  curl -fsSL https://bun.sh/install | bash
-  export PATH="$HOME/.bun/bin:$PATH"
+# Install node/npm via nvm if missing
+[ -s "$HOME/.nvm/nvm.sh" ] && \. "$HOME/.nvm/nvm.sh"
+if ! command -v npm >/dev/null; then
+  curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
+  export NVM_DIR="$HOME/.nvm"
+  \. "$NVM_DIR/nvm.sh"
+  nvm install --lts
 fi
 
-# Pull or update the plugin
-PLUGIN_DIR=".guides/secure/codio-authoring-opencode"
-if [ -d "$PLUGIN_DIR/.git" ]; then
-  git -C "$PLUGIN_DIR" pull --ff-only
-else
-  git clone --depth 1 https://github.com/<owner>/codio-authoring-opencode "$PLUGIN_DIR"
-fi
-
-# Build
-cd "$PLUGIN_DIR"
-bun install
-bun run build
-
-# Register the plugin — opencode auto-discovers from ~/.config/opencode/plugins/
-mkdir -p ~/.config/opencode/plugins
-cat > ~/.config/opencode/plugins/codio-authoring.js <<EOF
-export { default } from '$(pwd)/dist/index.js';
-EOF
-
-# Register the skills — opencode discovers SKILL.md files from
-# ~/.config/opencode/skills/<name>/. Plugin source dirs aren't scanned.
-mkdir -p ~/.config/opencode/skills
-for d in src/skills/*/; do
-  name=$(basename "$d")
-  rm -rf ~/.config/opencode/skills/"$name"
-  cp -r "$d" ~/.config/opencode/skills/"$name"
-done
+# Install plugin — postinstall registers it with opencode automatically
+npm install -g codio-authoring-opencode@latest
 ```
 
-See [`startup.sh.example`](startup.sh.example) for the full version, including version pinning via `CODIO_PLUGIN_REF=<branch-or-tag>`.
+See [`startup.sh.example`](startup.sh.example) for the full version with error handling.
+
+To pin a version: `npm install -g codio-authoring-opencode@1.2.3`.
+
+## What gets installed where
+
+After `npm install -g`, the package's postinstall script writes:
+
+- `~/.config/opencode/plugins/codio-authoring.js` — a tiny wrapper that re-exports the plugin from its installed location (so node_modules resolve correctly)
+- `~/.config/opencode/skills/<name>/SKILL.md` — all 12 skills (6 workflow + 6 reference), copied from the package
+
+To remove cleanly: `npm uninstall -g codio-authoring-opencode` — the package's preuninstall script removes the wrapper and skills.
+
+To re-run registration manually (e.g. after editing skills locally during development): `codio-authoring-register`.
 
 ## AWS Bedrock setup
 
