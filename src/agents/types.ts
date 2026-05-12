@@ -1,0 +1,34 @@
+/**
+ * AgentConfig is defined locally because the @opencode-ai/sdk does not expose it
+ * through any of its public entry points (., ./client, ./server, ./v2, ./v2/client,
+ * ./v2/gen/client, ./v2/server). The type lives at dist/v2/gen/types.gen.d.ts but
+ * is not re-exported. The fields below mirror the upstream definition for the
+ * properties this plugin uses; add more as needed.
+ */
+export interface AgentConfig {
+  mode?: 'subagent' | 'primary' | 'all';
+  model?: string;
+  prompt?: string;
+  temperature?: number;
+  /** Tool permission map — key is tool name, value enables/disables it */
+  tools?: Record<string, boolean>;
+  description?: string;
+  options?: Record<string, unknown>;
+}
+
+export interface AgentDefinition {
+  name: string;
+  displayName?: string;
+  description?: string;
+  config: AgentConfig;
+}
+
+export function resolvePrompt(
+  base: string,
+  customPrompt?: string,
+  customAppendPrompt?: string,
+): string {
+  if (customPrompt) return customPrompt;
+  if (customAppendPrompt) return `${base}\n\n${customAppendPrompt}`;
+  return base;
+}
