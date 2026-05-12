@@ -29,8 +29,11 @@ cd "$PLUGIN_DIR"
 bun install
 bun run build
 
-# Register with opencode (mechanism depends on opencode plugin discovery —
-# see the project's docs)
+# Register with opencode — auto-discovered from ~/.config/opencode/plugins/
+mkdir -p ~/.config/opencode/plugins
+cat > ~/.config/opencode/plugins/codio-authoring.js <<EOF
+export { default } from '$(pwd)/dist/index.js';
+EOF
 ```
 
 See [`startup.sh.example`](startup.sh.example) for the full version, including version pinning via `CODIO_PLUGIN_REF=<branch-or-tag>`.
