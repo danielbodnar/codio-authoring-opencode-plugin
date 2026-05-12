@@ -1,17 +1,35 @@
 #!/usr/bin/env bash
 # Sample startup.sh — drop a copy into your Codio workspace root (renamed to
 # startup.sh) so the plugin is installed and built on container boot.
+#
+# Codio boxes typically don't have opencode or bun pre-installed. This script
+# installs both if missing, then clones/updates the plugin and builds it.
 set -euo pipefail
 
 REPO_URL="${CODIO_PLUGIN_REPO:-https://github.com/<owner>/codio-authoring-opencode}"
 REF="${CODIO_PLUGIN_REF:-main}"
 PLUGIN_DIR=".guides/secure/codio-authoring-opencode"
 
+# ── opencode ────────────────────────────────────────────────────────────────
 if ! command -v opencode >/dev/null 2>&1; then
   echo "[startup] installing opencode..."
   curl -fsSL https://opencode.ai/install | bash
 fi
 
+# ── bun ─────────────────────────────────────────────────────────────────────
+# Bun installs to ~/.bun/bin. Ensure that's on PATH for this session and for
+# every future shell the user opens (the official installer appends to .bashrc,
+# but we still need it available right now for this script).
+if ! command -v bun >/dev/null 2>&1; then
+  if [ ! -x "$HOME/.bun/bin/bun" ]; then
+    echo "[startup] installing bun..."
+    curl -fsSL https://bun.sh/install | bash
+  fi
+  export BUN_INSTALL="$HOME/.bun"
+  export PATH="$BUN_INSTALL/bin:$PATH"
+fi
+
+# ── plugin source ───────────────────────────────────────────────────────────
 if [ -d "$PLUGIN_DIR/.git" ]; then
   echo "[startup] updating $PLUGIN_DIR (ref=$REF)..."
   git -C "$PLUGIN_DIR" fetch --depth 1 origin "$REF"
@@ -23,11 +41,13 @@ else
   git clone --depth 1 --branch "$REF" "$REPO_URL" "$PLUGIN_DIR"
 fi
 
+# ── build ───────────────────────────────────────────────────────────────────
 echo "[startup] building plugin..."
 ( cd "$PLUGIN_DIR" && bun install && bun run build )
 
-# Register with opencode. The exact mechanism depends on opencode plugin
-# discovery — see the project README for the current approach. Common options:
+# ── register with opencode ──────────────────────────────────────────────────
+# The exact registration mechanism depends on opencode's plugin discovery.
+# See the project README for current details. Typical options:
 #   - Edit ~/.config/opencode/config.json to list the plugin's dist/index.js
 #   - Symlink dist/index.js into ~/.config/opencode/plugins/codio-authoring-opencode/
 

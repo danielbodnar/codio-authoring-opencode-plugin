@@ -10,6 +10,12 @@ Add to your workspace's `startup.sh`:
 # Install opencode if missing
 command -v opencode >/dev/null || curl -fsSL https://opencode.ai/install | bash
 
+# Install bun if missing (Codio boxes typically don't ship with it)
+if ! command -v bun >/dev/null; then
+  curl -fsSL https://bun.sh/install | bash
+  export PATH="$HOME/.bun/bin:$PATH"
+fi
+
 # Pull or update the plugin
 PLUGIN_DIR=".guides/secure/codio-authoring-opencode"
 if [ -d "$PLUGIN_DIR/.git" ]; then
@@ -27,7 +33,7 @@ bun run build
 # see the project's docs)
 ```
 
-To pin a version: set `CODIO_PLUGIN_REF=<branch-or-tag>` before the clone/pull.
+See [`startup.sh.example`](startup.sh.example) for the full version, including version pinning via `CODIO_PLUGIN_REF=<branch-or-tag>`.
 
 ## AWS credentials
 
