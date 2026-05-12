@@ -71,3 +71,76 @@ describe('buildPageJson', () => {
     expect(a.id).not.toBe(b.id);
   });
 });
+
+import { writeFileSync, mkdirSync, rmSync, existsSync, readFileSync, mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { writeCreatedPage, createPageHandler } from './create-page';
+
+function makeWorkspace(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'codio-create-page-'));
+  mkdirSync(join(dir, '.guides', 'content'), { recursive: true });
+  return dir;
+}
+
+describe('writeCreatedPage', () => {
+  test('writes JSON + MD pair under .guides/content', () => {
+    const ws = makeWorkspace();
+    try {
+      const result = writeCreatedPage(ws, undefined, {
+        ...baseInput,
+        workspace: ws,
+      });
+      expect(existsSync(result.jsonPath)).toBe(true);
+      expect(existsSync(result.mdPath)).toBe(true);
+      expect(readFileSync(result.mdPath, 'utf8')).toContain('Intro to Loops');
+      const parsed = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+      expect(parsed.title).toBe('Intro to Loops');
+      expect(parsed.type).toBe('page');
+      expect(parsed.contentType).toBe('markdown');
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('writes under chapter folder when provided', () => {
+    const ws = makeWorkspace();
+    try {
+      mkdirSync(join(ws, '.guides', 'content', 'chapter-one'), {
+        recursive: true,
+      });
+      const result = writeCreatedPage(ws, 'chapter-one', {
+        ...baseInput,
+        workspace: ws,
+        chapterFolder: 'chapter-one',
+      });
+      expect(result.jsonPath).toContain('/chapter-one/');
+      expect(existsSync(result.jsonPath)).toBe(true);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('createPageHandler', () => {
+  test('rejects duplicate stem', async () => {
+    const ws = makeWorkspace();
+    try {
+      writeFileSync(
+        join(ws, '.guides', 'content', `${baseInput.stem}.json`),
+        '{}',
+      );
+      await expect(
+        createPageHandler({ ...baseInput, workspace: ws }),
+      ).rejects.toThrow(/stem already exists/);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('rejects invalid input via zod', async () => {
+    await expect(
+      createPageHandler({ ...baseInput, stem: 'NotKebab' }),
+    ).rejects.toThrow();
+  });
+});

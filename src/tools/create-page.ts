@@ -1,5 +1,8 @@
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
 import { generateUuidV4 } from '../utils/uuid';
+import { resolveCodioPaths } from '../utils/codio-paths';
 
 export const PAGE_TYPES = [
   'intro',
@@ -65,4 +68,44 @@ export function buildPageJson(input: CreatePageInput): PageJson {
     teacherOnly: false,
     learningObjectives: input.learningObjectives.join('; '),
   };
+}
+
+export interface CreatePageResult {
+  uuid: string;
+  stem: string;
+  jsonPath: string;
+  mdPath: string;
+}
+
+export function writeCreatedPage(
+  workspace: string,
+  chapterFolder: string | undefined,
+  input: CreatePageInput,
+): CreatePageResult {
+  const { content } = resolveCodioPaths({ directory: workspace });
+  const targetDir = chapterFolder ? join(content, chapterFolder) : content;
+  const json = buildPageJson(input);
+  const jsonPath = join(targetDir, `${input.stem}.json`);
+  const mdPath = join(targetDir, `${input.stem}.md`);
+  writeFileSync(jsonPath, `${JSON.stringify(json, null, 2)}\n`);
+  writeFileSync(mdPath, input.markdownBody);
+  return { uuid: json.id, stem: input.stem, jsonPath, mdPath };
+}
+
+export async function createPageHandler(
+  raw: unknown,
+): Promise<CreatePageResult> {
+  const input = createPageInputSchema.parse(raw);
+  const { content } = resolveCodioPaths({ directory: input.workspace });
+  const targetDir = input.chapterFolder
+    ? join(content, input.chapterFolder)
+    : content;
+  const jsonPath = join(targetDir, `${input.stem}.json`);
+  const mdPath = join(targetDir, `${input.stem}.md`);
+  if (existsSync(jsonPath) || existsSync(mdPath)) {
+    throw new Error(
+      `stem already exists at ${targetDir}: ${input.stem}`,
+    );
+  }
+  return writeCreatedPage(input.workspace, input.chapterFolder, input);
 }
