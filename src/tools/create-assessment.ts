@@ -1,5 +1,5 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
 import { z } from 'zod';
 import { resolveCodioPaths } from '../utils/codio-paths';
 import { generateTaskId, type AssessmentType } from '../utils/taskid';
@@ -116,6 +116,104 @@ export function buildMcqAssessment(
   };
 }
 
+// ── Code Output Compare ─────────────────────────────────────────────────────
+
+export const codeTestPayloadSchema = z.object({
+  name: z.string().default(''),
+  command: z.string().min(1),
+  test_cases: z
+    .array(
+      z.object({
+        input: z.string().default(''),
+        output: z.string().default(''),
+        arguments: z.string().default(''),
+        feedback: z.string().default(''),
+        show_feedback: z.boolean().default(false),
+      }),
+    )
+    .default([]),
+  starter_file_path: z.string().default(''),
+  starter_file_content: z.string().optional(),
+  options: z
+    .object({
+      ignoreCase: z.boolean().default(true),
+      ignoreNewline: z.boolean().default(true),
+      ignoreWhitespaces: z.boolean().default(true),
+      matchSubstring: z.boolean().default(true),
+      timeout: z.number().int().positive().default(30),
+    })
+    .default(() => ({
+      ignoreCase: true,
+      ignoreNewline: true,
+      ignoreWhitespaces: true,
+      matchSubstring: true,
+      timeout: 30,
+    })),
+  pre_execute_command: z.string().default(''),
+  one_time_test: z.boolean().default(true),
+  partial_points: z.boolean().default(true),
+  show_name: z.boolean().default(false),
+  show_expected_answer: z.boolean().default(true),
+  show_guidance_after_response: z.boolean().default(true),
+  instructions: z.string().default('Submit your code when ready'),
+  tags: z.array(tagSchema).optional(),
+  blooms: z.string().default(''),
+  lo: z.string().default(''),
+  guidance: z.string().default(''),
+  points: z.number().int().nonnegative().default(20),
+});
+
+export type CodeTestPayload = z.infer<typeof codeTestPayloadSchema>;
+
+export interface CodeTestAssessmentJson {
+  type: 'code-output-compare';
+  taskId: string;
+  source: Record<string, unknown>;
+}
+
+export function buildCodeTestAssessment(
+  raw: unknown,
+  taskId: string = generateTaskId('code-output-compare'),
+): CodeTestAssessmentJson {
+  const p = codeTestPayloadSchema.parse(raw);
+  const files = p.starter_file_path ? [p.starter_file_path] : [];
+  const opened = p.starter_file_path
+    ? [{ content: p.starter_file_path, panelNumber: 0, type: 'file' }]
+    : [];
+  return {
+    type: 'code-output-compare',
+    taskId,
+    source: {
+      arePartialPointsAllowed: p.partial_points,
+      bloomsObjectiveLevel: p.blooms,
+      command: p.command,
+      guidance: p.guidance,
+      instructions: p.instructions,
+      learningObjectives: p.lo,
+      metadata: {
+        files,
+        opened,
+        tags: ensureAssessmentTag(p.tags, 'code-output-compare'),
+      },
+      name: p.name,
+      oneTimeTest: p.one_time_test,
+      options: p.options,
+      points: p.points,
+      preExecuteCommand: p.pre_execute_command,
+      sequence: p.test_cases.map((tc) => ({
+        arguments: tc.arguments,
+        feedback: tc.feedback,
+        input: tc.input,
+        output: tc.output,
+        showFeedback: tc.show_feedback,
+      })),
+      showExpectedAnswer: p.show_expected_answer,
+      showGuidanceAfterResponse: p.show_guidance_after_response,
+      showName: p.show_name,
+    },
+  };
+}
+
 // ── Dispatcher ──────────────────────────────────────────────────────────────
 
 export const createAssessmentInputSchema = z.discriminatedUnion('type', [
@@ -124,7 +222,11 @@ export const createAssessmentInputSchema = z.discriminatedUnion('type', [
     workspace: z.string().min(1),
     payload: z.unknown(),
   }),
-  // Other branches added in subsequent tasks.
+  z.object({
+    type: z.literal('code-output-compare'),
+    workspace: z.string().min(1),
+    payload: z.unknown(),
+  }),
 ]);
 
 export interface CreateAssessmentResult {
@@ -137,14 +239,27 @@ export async function createAssessmentHandler(
   raw: unknown,
 ): Promise<CreateAssessmentResult> {
   const input = createAssessmentInputSchema.parse(raw);
-  const { assessments } = resolveCodioPaths({ directory: input.workspace });
+  const { assessments, workspace } = resolveCodioPaths({ directory: input.workspace });
 
-  let json: McqAssessmentJson;
+  let json: McqAssessmentJson | CodeTestAssessmentJson;
   let name: string;
+  let codeStarter: { path: string; content: string } | null = null;
+
   if (input.type === 'multiple-choice') {
     const taskId = generateTaskId('multiple-choice');
     json = buildMcqAssessment(input.payload, taskId);
     name = json.source.name || taskId;
+  } else if (input.type === 'code-output-compare') {
+    const taskId = generateTaskId('code-output-compare');
+    json = buildCodeTestAssessment(input.payload, taskId);
+    name = (json.source.name as string) || taskId;
+    const parsed = codeTestPayloadSchema.parse(input.payload);
+    if (parsed.starter_file_path && parsed.starter_file_content !== undefined) {
+      codeStarter = {
+        path: parsed.starter_file_path,
+        content: parsed.starter_file_content,
+      };
+    }
   } else {
     throw new Error(`unsupported assessment type: ${(input as { type: string }).type}`);
   }
@@ -158,6 +273,14 @@ export async function createAssessmentHandler(
       throw new Error(`taskId collision at ${jsonPath}`);
     }
     throw err;
+  }
+
+  if (codeStarter) {
+    const starterPath = join(workspace, codeStarter.path);
+    if (!existsSync(starterPath)) {
+      mkdirSync(dirname(starterPath), { recursive: true });
+      writeFileSync(starterPath, codeStarter.content);
+    }
   }
 
   return {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildMcqAssessment, createAssessmentHandler } from './create-assessment';
@@ -104,6 +104,73 @@ describe('createAssessmentHandler — mcq', () => {
           type: 'multiple-choice',
           workspace: ws,
           payload: { instructions: 'x', answers: [] },
+        }),
+      ).rejects.toThrow();
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('createAssessmentHandler — code-output-compare', () => {
+  test('writes assessment JSON with sequence and starter file', async () => {
+    const ws = makeWorkspace();
+    try {
+      const result = await createAssessmentHandler({
+        type: 'code-output-compare',
+        workspace: ws,
+        payload: {
+          name: 'Q2',
+          command: 'python solution.py',
+          test_cases: [
+            { input: '1\n', output: '1\n' },
+            { input: '2\n', output: '4\n' },
+          ],
+          starter_file_path: 'solution.py',
+          starter_file_content: '# write your solution here\n',
+        },
+      });
+      expect(result.taskId.startsWith('code-output-compare-')).toBe(true);
+      expect(existsSync(result.jsonPath)).toBe(true);
+      const parsed = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+      expect(parsed.source.sequence).toHaveLength(2);
+      expect(parsed.source.command).toBe('python solution.py');
+      expect(parsed.source.metadata.files).toEqual(['solution.py']);
+      expect(readFileSync(join(ws, 'solution.py'), 'utf8')).toContain('write your solution');
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('does not overwrite existing starter file', async () => {
+    const ws = makeWorkspace();
+    try {
+      const starter = join(ws, 'solution.py');
+      writeFileSync(starter, 'EXISTING\n');
+      await createAssessmentHandler({
+        type: 'code-output-compare',
+        workspace: ws,
+        payload: {
+          command: 'python solution.py',
+          test_cases: [{ input: '', output: '' }],
+          starter_file_path: 'solution.py',
+          starter_file_content: 'NEW\n',
+        },
+      });
+      expect(readFileSync(starter, 'utf8')).toBe('EXISTING\n');
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('rejects payload missing command', async () => {
+    const ws = makeWorkspace();
+    try {
+      await expect(
+        createAssessmentHandler({
+          type: 'code-output-compare',
+          workspace: ws,
+          payload: { test_cases: [{ input: '', output: '' }] },
         }),
       ).rejects.toThrow();
     } finally {
