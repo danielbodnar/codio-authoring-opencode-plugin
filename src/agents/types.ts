@@ -14,6 +14,12 @@ export interface AgentConfig {
   tools?: Record<string, boolean>;
   description?: string;
   options?: Record<string, unknown>;
+  permission?: {
+    read?: 'allow' | 'deny';
+    write?: 'allow' | 'deny';
+    edit?: 'allow' | 'deny';
+    bash?: 'allow' | 'deny';
+  };
 }
 
 export interface AgentDefinition {
