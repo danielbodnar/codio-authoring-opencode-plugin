@@ -232,3 +232,168 @@ describe('createAssessmentHandler — code-output-compare', () => {
     }
   });
 });
+
+describe('createAssessmentHandler — parsons-puzzle', () => {
+  test('stamps taskId and stringifies options', async () => {
+    const ws = makeWorkspace();
+    try {
+      const result = await createAssessmentHandler({
+        type: 'parsons-puzzle',
+        workspace: ws,
+        payload: {
+          name: 'Loop puzzle',
+          instructions: 'Arrange the blocks',
+          initial:
+            'for i in range(2, 11):\n    if i % 2 == 0:\n        print(i)',
+        },
+      });
+      expect(result.taskId.startsWith('parsons-puzzle-')).toBe(true);
+      const parsed = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+      expect(parsed.type).toBe('parsons-puzzle');
+      expect(typeof parsed.source.options).toBe('string');
+      const opts = JSON.parse(parsed.source.options);
+      expect(opts.sortableId).toBe('sortable');
+      expect(opts.python3).toBe(true);
+      expect(parsed.source.metadata.tags).toEqual([
+        { name: 'Assessment Type', value: 'Parsons Puzzle' },
+      ]);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('rejects payload missing initial', async () => {
+    const ws = makeWorkspace();
+    try {
+      await expect(
+        createAssessmentHandler({
+          type: 'parsons-puzzle',
+          workspace: ws,
+          payload: { instructions: 'x' },
+        }),
+      ).rejects.toThrow();
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('respects user-provided options overrides', async () => {
+    const ws = makeWorkspace();
+    try {
+      const result = await createAssessmentHandler({
+        type: 'parsons-puzzle',
+        workspace: ws,
+        payload: {
+          instructions: 'x',
+          initial: 'a\nb',
+          options: { max_wrong_lines: 5, python3: false, lang: 'fr' },
+        },
+      });
+      const parsed = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+      const opts = JSON.parse(parsed.source.options);
+      expect(opts.max_wrong_lines).toBe(5);
+      expect(opts.python3).toBe(false);
+      expect(opts.lang).toBe('fr');
+      expect(opts.sortableId).toBe('sortable'); // default preserved
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('createAssessmentHandler — llm-based-auto-rubric', () => {
+  test('builds rubrics with auto-assigned string ids and writes solution files', async () => {
+    const ws = makeWorkspace();
+    try {
+      const result = await createAssessmentHandler({
+        type: 'llm-based-auto-rubric',
+        workspace: ws,
+        payload: {
+          name: 'Test',
+          instructions: 'Question text',
+          rubrics: [
+            { title: 'A', description: 'desc A', points: 1 },
+            { title: 'B', description: 'desc B', points: 2 },
+          ],
+          solutions: [
+            { path: '.guides/secure/solution.py', content: 'print(1)\n' },
+          ],
+        },
+      });
+      expect(result.taskId.startsWith('llm-based-auto-rubric-')).toBe(true);
+      const parsed = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+      expect(parsed.source.rubrics).toHaveLength(2);
+      expect(parsed.source.rubrics[0].id).toBe('1');
+      expect(parsed.source.rubrics[1].id).toBe('2');
+      expect(parsed.source.metadata.tags).toEqual([]); // no auto-tag
+      // solution file written
+      expect(existsSync(join(ws, '.guides', 'secure', 'solution.py'))).toBe(
+        true,
+      );
+      expect(
+        readFileSync(join(ws, '.guides', 'secure', 'solution.py'), 'utf8'),
+      ).toBe('print(1)\n');
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('builds files/opened metadata when files provided', async () => {
+    const ws = makeWorkspace();
+    try {
+      const result = await createAssessmentHandler({
+        type: 'llm-based-auto-rubric',
+        workspace: ws,
+        payload: {
+          instructions: 'x',
+          files: ['loops.py'],
+          rubrics: [{ title: 't', description: 'd', points: 1 }],
+        },
+      });
+      const parsed = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+      expect(parsed.source.metadata.files).toEqual(['loops.py']);
+      expect(parsed.source.metadata.opened).toEqual([
+        { type: 'file', panelNumber: 0, content: 'loops.py' },
+      ]);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('rejects payload with empty rubrics', async () => {
+    const ws = makeWorkspace();
+    try {
+      await expect(
+        createAssessmentHandler({
+          type: 'llm-based-auto-rubric',
+          workspace: ws,
+          payload: { instructions: 'x', rubrics: [] },
+        }),
+      ).rejects.toThrow();
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('does not overwrite existing solution file', async () => {
+    const ws = makeWorkspace();
+    try {
+      const solutionPath = join(ws, '.guides', 'secure', 'sol.py');
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(join(ws, '.guides', 'secure'), { recursive: true });
+      writeFileSync(solutionPath, 'EXISTING\n');
+      await createAssessmentHandler({
+        type: 'llm-based-auto-rubric',
+        workspace: ws,
+        payload: {
+          instructions: 'x',
+          rubrics: [{ title: 't', description: 'd', points: 1 }],
+          solutions: [{ path: '.guides/secure/sol.py', content: 'NEW\n' }],
+        },
+      });
+      expect(readFileSync(solutionPath, 'utf8')).toBe('EXISTING\n');
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+});

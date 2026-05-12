@@ -3,12 +3,16 @@ import { randomInt } from 'node:crypto';
 export type AssessmentType =
   | 'multiple-choice'
   | 'code-output-compare'
-  | 'fill-in-the-blanks';
+  | 'fill-in-the-blanks'
+  | 'parsons-puzzle'
+  | 'llm-based-auto-rubric';
 
 export const ASSESSMENT_TYPES: AssessmentType[] = [
   'multiple-choice',
   'code-output-compare',
   'fill-in-the-blanks',
+  'parsons-puzzle',
+  'llm-based-auto-rubric',
 ];
 
 const TASKID_RE = new RegExp(`^(${ASSESSMENT_TYPES.join('|')})-[1-9][0-9]{9}$`);

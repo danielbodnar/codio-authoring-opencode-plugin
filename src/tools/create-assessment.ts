@@ -5,10 +5,12 @@ import { resolveCodioPaths } from '../utils/codio-paths';
 import { type AssessmentType, generateTaskId } from '../utils/taskid';
 import { generateUuidV4 } from '../utils/uuid';
 
-const ASSESSMENT_TYPE_TAG: Record<AssessmentType, string> = {
+const ASSESSMENT_TYPE_TAG: Record<AssessmentType, string | null> = {
   'multiple-choice': 'Multiple Choice',
   'code-output-compare': 'Standard Code Test',
   'fill-in-the-blanks': 'Fill in the Blanks',
+  'parsons-puzzle': 'Parsons Puzzle',
+  'llm-based-auto-rubric': null,
 };
 
 interface MetadataTag {
@@ -21,8 +23,9 @@ function ensureAssessmentTag(
   type: AssessmentType,
 ): MetadataTag[] {
   const list = tags ? [...tags] : [];
-  if (!list.some((t) => t.name === 'Assessment Type')) {
-    list.unshift({ name: 'Assessment Type', value: ASSESSMENT_TYPE_TAG[type] });
+  const tagValue = ASSESSMENT_TYPE_TAG[type];
+  if (tagValue !== null && !list.some((t) => t.name === 'Assessment Type')) {
+    list.unshift({ name: 'Assessment Type', value: tagValue });
   }
   return list;
 }
@@ -304,6 +307,203 @@ export function buildFitbAssessment(
   };
 }
 
+// ── Parsons Puzzle ──────────────────────────────────────────────────────────
+
+export const parsonsOptionsSchema = z.object({
+  sortableId: z.string().default('sortable'),
+  max_wrong_lines: z.number().int().nonnegative().default(10),
+  exec_limit: z.number().int().nonnegative().default(2500),
+  can_indent: z.boolean().default(true),
+  x_indent: z.number().int().nonnegative().default(50),
+  lang: z.string().default('en'),
+  show_feedback: z.boolean().default(true),
+  python3: z.boolean().default(true),
+  trashId: z.string().default('sortableTrash'),
+});
+
+export const parsonsPayloadSchema = z.object({
+  name: z.string().optional(),
+  instructions: z.string().min(1),
+  initial: z.string().min(1),
+  options: parsonsOptionsSchema.optional(),
+  grader: z.string().default('1'),
+  points: z.number().int().nonnegative().default(20),
+  blooms: z.string().default(''),
+  lo: z.string().default(''),
+  guidance: z.string().default(''),
+  max_attempts: z.number().int().nonnegative().default(0),
+  use_maximum_score: z.boolean().default(false),
+  tags: z.array(tagSchema).optional(),
+  show_name: z.boolean().default(true),
+  show_guidance_after_attempts: z.number().int().nonnegative().default(2),
+});
+
+export type ParsonsPayload = z.infer<typeof parsonsPayloadSchema>;
+
+export interface ParsonsAssessmentJson {
+  type: 'parsons-puzzle';
+  taskId: string;
+  source: {
+    name: string;
+    showName: boolean;
+    instructions: string;
+    initial: string;
+    options: string;
+    grader: string;
+    metadata: { tags: MetadataTag[]; files: string[]; opened: unknown[] };
+    bloomsObjectiveLevel: string;
+    learningObjectives: string;
+    guidance: string;
+    showGuidanceAfterResponseOption: { type: string; passedFrom: number };
+    maxAttemptsCount: number;
+    points: number;
+    useMaximumScore: boolean;
+  };
+}
+
+export function buildParsonsAssessment(
+  raw: unknown,
+  taskId: string = generateTaskId('parsons-puzzle'),
+): ParsonsAssessmentJson {
+  const p = parsonsPayloadSchema.parse(raw);
+  const opts = parsonsOptionsSchema.parse(p.options ?? {});
+  return {
+    type: 'parsons-puzzle',
+    taskId,
+    source: {
+      name: p.name ?? taskId,
+      showName: p.show_name,
+      instructions: p.instructions,
+      initial: p.initial,
+      options: JSON.stringify(opts),
+      grader: p.grader,
+      metadata: {
+        tags: ensureAssessmentTag(p.tags, 'parsons-puzzle'),
+        files: [],
+        opened: [],
+      },
+      bloomsObjectiveLevel: p.blooms,
+      learningObjectives: p.lo,
+      guidance: p.guidance,
+      showGuidanceAfterResponseOption: {
+        type: 'Attempts',
+        passedFrom: p.show_guidance_after_attempts,
+      },
+      maxAttemptsCount: p.max_attempts,
+      points: p.points,
+      useMaximumScore: p.use_maximum_score,
+    },
+  };
+}
+
+// ── LLM-based Auto-rubric ───────────────────────────────────────────────────
+
+export const llmAutoRubricRubricSchema = z.object({
+  id: z.string().optional(),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  points: z.number(),
+});
+
+export const llmAutoRubricSolutionSchema = z.object({
+  path: z.string().min(1),
+  content: z.string(),
+});
+
+export const llmAutoRubricPayloadSchema = z.object({
+  name: z.string().optional(),
+  instructions: z.string().min(1),
+  files: z.array(z.string()).default([]),
+  rubrics: z.array(llmAutoRubricRubricSchema).min(1),
+  rubrics_requirements: z.string().default(''),
+  solutions: z.array(llmAutoRubricSolutionSchema).default([]),
+  points: z.number().int().nonnegative().default(5),
+  partial_points: z.boolean().default(true),
+  blooms: z.string().default(''),
+  lo: z.string().default(''),
+  guidance: z.string().default(''),
+  max_attempts: z.number().int().nonnegative().default(0),
+  tags: z.array(tagSchema).optional(),
+  show_name: z.boolean().default(false),
+  show_guidance_after_attempts: z.number().int().nonnegative().default(2),
+});
+
+export type LlmAutoRubricPayload = z.infer<typeof llmAutoRubricPayloadSchema>;
+
+export interface LlmAutoRubricAssessmentJson {
+  type: 'llm-based-auto-rubric';
+  taskId: string;
+  source: {
+    name: string;
+    showName: boolean;
+    instructions: string;
+    metadata: {
+      tags: MetadataTag[];
+      files: string[];
+      opened: Array<{ type: string; panelNumber: number; content: string }>;
+    };
+    bloomsObjectiveLevel: string;
+    learningObjectives: string;
+    guidance: string;
+    showGuidanceAfterResponseOption: { type: string; passedFrom: number };
+    maxAttemptsCount: number;
+    points: number;
+    arePartialPointsAllowed: boolean;
+    rubrics: Array<{
+      id: string;
+      title: string;
+      description: string;
+      points: number;
+    }>;
+    rubricsRequirements: string;
+    solutions: Array<{ path: string; content: string }>;
+  };
+}
+
+export function buildLlmAutoRubricAssessment(
+  raw: unknown,
+  taskId: string = generateTaskId('llm-based-auto-rubric'),
+): LlmAutoRubricAssessmentJson {
+  const p = llmAutoRubricPayloadSchema.parse(raw);
+  const opened = p.files.map((f) => ({
+    type: 'file',
+    panelNumber: 0,
+    content: f,
+  }));
+  return {
+    type: 'llm-based-auto-rubric',
+    taskId,
+    source: {
+      name: p.name ?? taskId,
+      showName: p.show_name,
+      instructions: p.instructions,
+      metadata: {
+        tags: ensureAssessmentTag(p.tags, 'llm-based-auto-rubric'),
+        files: p.files,
+        opened,
+      },
+      bloomsObjectiveLevel: p.blooms,
+      learningObjectives: p.lo,
+      guidance: p.guidance,
+      showGuidanceAfterResponseOption: {
+        type: 'Attempts',
+        passedFrom: p.show_guidance_after_attempts,
+      },
+      maxAttemptsCount: p.max_attempts,
+      points: p.points,
+      arePartialPointsAllowed: p.partial_points,
+      rubrics: p.rubrics.map((r, i) => ({
+        id: r.id ?? String(i + 1),
+        title: r.title,
+        description: r.description,
+        points: r.points,
+      })),
+      rubricsRequirements: p.rubrics_requirements,
+      solutions: p.solutions,
+    },
+  };
+}
+
 // ── Dispatcher ──────────────────────────────────────────────────────────────
 
 export const createAssessmentInputSchema = z.discriminatedUnion('type', [
@@ -319,6 +519,16 @@ export const createAssessmentInputSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('fill-in-the-blanks'),
+    workspace: z.string().min(1),
+    payload: z.unknown(),
+  }),
+  z.object({
+    type: z.literal('parsons-puzzle'),
+    workspace: z.string().min(1),
+    payload: z.unknown(),
+  }),
+  z.object({
+    type: z.literal('llm-based-auto-rubric'),
     workspace: z.string().min(1),
     payload: z.unknown(),
   }),
@@ -338,9 +548,15 @@ export async function createAssessmentHandler(
     directory: input.workspace,
   });
 
-  let json: McqAssessmentJson | CodeTestAssessmentJson | FitbAssessmentJson;
+  let json:
+    | McqAssessmentJson
+    | CodeTestAssessmentJson
+    | FitbAssessmentJson
+    | ParsonsAssessmentJson
+    | LlmAutoRubricAssessmentJson;
   let name: string;
   let codeStarter: { path: string; content: string } | null = null;
+  let llmSolutions: Array<{ path: string; content: string }> = [];
 
   if (input.type === 'multiple-choice') {
     const taskId = generateTaskId('multiple-choice');
@@ -361,6 +577,16 @@ export async function createAssessmentHandler(
     const taskId = generateTaskId('fill-in-the-blanks');
     json = buildFitbAssessment(input.payload, taskId);
     name = (json.source.name as string) || taskId;
+  } else if (input.type === 'parsons-puzzle') {
+    const taskId = generateTaskId('parsons-puzzle');
+    json = buildParsonsAssessment(input.payload, taskId);
+    name = json.source.name || taskId;
+  } else if (input.type === 'llm-based-auto-rubric') {
+    const taskId = generateTaskId('llm-based-auto-rubric');
+    json = buildLlmAutoRubricAssessment(input.payload, taskId);
+    name = json.source.name || taskId;
+    const parsed = llmAutoRubricPayloadSchema.parse(input.payload);
+    llmSolutions = parsed.solutions;
   } else {
     throw new Error(
       `unsupported assessment type: ${(input as { type: string }).type}`,
@@ -385,6 +611,14 @@ export async function createAssessmentHandler(
     if (!existsSync(starterPath)) {
       mkdirSync(dirname(starterPath), { recursive: true });
       writeFileSync(starterPath, codeStarter.content);
+    }
+  }
+
+  for (const solution of llmSolutions) {
+    const solPath = join(workspace, solution.path);
+    if (!existsSync(solPath)) {
+      mkdirSync(dirname(solPath), { recursive: true });
+      writeFileSync(solPath, solution.content);
     }
   }
 

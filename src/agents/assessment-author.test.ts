@@ -19,11 +19,13 @@ describe('createAssessmentAuthorAgent', () => {
     expect(p.toLowerCase()).toContain('do not write');
   });
 
-  test('prompt covers all three assessment types', () => {
+  test('prompt covers all five assessment types', () => {
     const p = createAssessmentAuthorAgent().config.prompt as string;
     expect(p).toContain('multiple-choice');
     expect(p).toContain('code-output-compare');
     expect(p).toContain('fill-in-the-blanks');
+    expect(p).toContain('parsons-puzzle');
+    expect(p).toContain('llm-based-auto-rubric');
   });
 
   test('mode is subagent', () => {

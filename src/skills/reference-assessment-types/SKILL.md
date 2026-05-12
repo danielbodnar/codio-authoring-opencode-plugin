@@ -1,11 +1,11 @@
 ---
 name: reference-assessment-types
-description: Payload field reference for multiple-choice, code-output-compare (Standard Code Test), and fill-in-the-blanks assessments. Use when building any assessment payload.
+description: Payload field reference for multiple-choice, code-output-compare (Standard Code Test), fill-in-the-blanks, parsons-puzzle, and llm-based-auto-rubric assessments. Use when building any assessment payload.
 ---
 
 # Assessment types
 
-Three Codio assessment types are supported by the `assessment-author` subagent. All three share the same orchestration shape:
+Five Codio assessment types are supported by the `assessment-author` subagent. All five share the same orchestration shape:
 
 1. The agent produces a **payload** (only the creative parts — name, instructions, answer content, test cases, etc.).
 2. The orchestrator pipes the payload to the `create_assessment` tool (handled by the `create_assessment` tool), which stamps it into the canonical template, generates the taskId, writes `<workspace>/.guides/assessments/<taskId>.json`, and (for code tests) writes the starter file. The tool prints the full taskId.
@@ -179,3 +179,131 @@ After the tool returns the `<taskId>`, the orchestrator inserts one line into th
 When inserting more than one assessment into a page, group them under a single `## Check your understanding` heading (preceded by a blank line). Order them in increasing Bloom's level when the page covers a progression.
 
 The orchestrator does the embedding — `assessment-author` only writes JSON.
+
+---
+
+## Type: `parsons-puzzle`
+
+Students drag-and-drop code blocks into the correct order. Supports indentation for Python. The `options` field is a structured object at input time; the tool serializes it as a JSON-encoded string in the output JSON (Codio expects a string there).
+
+### Payload
+
+```json
+{
+  "name": "Python Loop Structure",
+  "instructions": "Arrange the code blocks to produce the correct output.",
+  "initial": "for i in range(2, 11):\n    if i % 2 == 0:\n        print(i)\nfor i in range(2, 10):  #distractor\nif i % 2 == 1:  #distractor",
+  "options": {
+    "max_wrong_lines": 10,
+    "python3": true,
+    "lang": "en"
+  },
+  "grader": "1",
+  "guidance": "The correct solution uses range(2, 11) to include 10...",
+  "lo": "SWBAT correctly structure a for loop in Python",
+  "blooms": "3",
+  "points": 20
+}
+```
+
+The tool fills: `taskId`, `metadata.tags` (prepends `Assessment Type: Parsons Puzzle`), all `options` defaults, and serializes `options` to a JSON string. `metadata.files` and `metadata.opened` are always empty arrays for Parsons puzzles.
+
+### `options` fields (all optional, defaults shown)
+
+| Field | Default | Description |
+|---|---|---|
+| `sortableId` | `"sortable"` | DOM id of the sortable answer area |
+| `max_wrong_lines` | `10` | Maximum distractor lines shown |
+| `exec_limit` | `2500` | Execution time limit (ms) |
+| `can_indent` | `true` | Whether students can indent blocks |
+| `x_indent` | `50` | Pixel width of one indent level |
+| `lang` | `"en"` | UI language |
+| `show_feedback` | `true` | Whether to show correctness feedback |
+| `python3` | `true` | Python 3 mode |
+| `trashId` | `"sortableTrash"` | DOM id of the trash/unused-blocks area |
+
+### Optional payload fields
+
+- `grader` — default `"1"`.
+- `points` — default `20`.
+- `max_attempts` — default `0` (unlimited).
+- `use_maximum_score` — default `false`.
+- `show_name` — default `true`.
+- `show_guidance_after_attempts` — default `2`.
+
+### Distractor design (Parsons)
+
+- Place the correct solution lines first in `initial`, then append distractors each ending in `  #distractor`.
+- Aim for **2–4 distractors** per puzzle — enough to require careful thinking without overwhelming.
+- Choose distractors that reflect **real, common mistakes**: off-by-one in range bounds, wrong relational operator (`==` vs `!=`), wrong variable name, wrong indentation level.
+- For Python puzzles, the indentation of each block in `initial` matters — the tool passes it verbatim to Codio's renderer, which uses it to determine the block's starting indent level.
+
+---
+
+## Type: `llm-based-auto-rubric`
+
+An open-ended question graded by an LLM using a rubric. The grader receives the student's submission alongside the rubric items and a reference solution. All solution files go under `.guides/secure/` — never `.guides/content/` (which is student-visible).
+
+### Payload
+
+```json
+{
+  "name": "Test",
+  "instructions": "Write a Python program that prints all even numbers from 2 to 10.",
+  "files": ["loops.py"],
+  "rubrics": [
+    {
+      "title": "Loop Structure and Syntax",
+      "description": "Evaluates whether the student correctly implements loop structures with proper syntax including correct indentation, colons, and loop variable initialization.",
+      "points": 1
+    },
+    {
+      "title": "Loop Logic and Control Flow",
+      "description": "Assesses the student's understanding of loop control flow including proper use of loop conditions, iteration variables, and logical flow.",
+      "points": 1
+    }
+  ],
+  "rubrics_requirements": "rubrics to test loops application",
+  "solutions": [
+    {
+      "path": ".guides/secure/solution.py",
+      "content": "for i in range(2, 11):\n    if i % 2 == 0:\n        print(i)\n"
+    }
+  ],
+  "guidance": "The correct solution uses range(2, 11) inclusive...",
+  "lo": "SWBAT use for loops with conditional logic",
+  "blooms": "3",
+  "points": 5
+}
+```
+
+The tool fills: `taskId`, `metadata.tags` (always empty — no auto-tag for this type), `metadata.files` (the `files` array), `metadata.opened` (one `{type: "file", panelNumber: 0, content: path}` per file), auto-generated string `id` values for each rubric item (`"1"`, `"2"`, ...). The tool also writes each solution to its `path` relative to the workspace, using the same no-overwrite atomic pattern as code-output-compare starter files.
+
+### `metadata.opened` key
+
+Note: auto-rubric uses `panelNumber` (not `panel`) in the opened entries.
+
+### Optional payload fields
+
+- `files` — paths opened in the student's panel. Default `[]`.
+- `rubrics_requirements` — free-text requirements context for the LLM grader. Default `""`.
+- `solutions` — reference solutions written to `.guides/secure/`. Default `[]`.
+- `points` — default `5`.
+- `partial_points` — default `true`.
+- `max_attempts` — default `0` (unlimited).
+- `show_name` — default `false`.
+- `show_guidance_after_attempts` — default `2`.
+
+### Rubric item authoring
+
+- Write **3–5 rubric items** per question, each scoped to one observable dimension.
+- Good dimensions: syntax correctness, algorithmic logic, boundary/edge case handling, output format, code style/readability.
+- `title` — short label (4–8 words). The LLM grader sees this.
+- `description` — concrete grading criteria written for the LLM (not the student). Be specific: "checks whether the loop uses `range(2, 11)` or equivalent to include 10" beats "correct loop bounds."
+- Each rubric item's `points` typically equals `total_points / rubric_count` (integer division). All items summing to `points` is the convention.
+
+### Solution path discipline
+
+- All solutions: `.guides/secure/<filename>` — hidden from students.
+- Never: `.guides/content/<anything>` — student-visible.
+- The tool writes the file only if it does not already exist (safe to re-run).

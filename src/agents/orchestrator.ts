@@ -21,11 +21,11 @@ const AGENT_DESCRIPTIONS: Record<string, string> = {
 - **Rule of thumb:** New prose or non-trivial edit → @page-author. Trivial fix → yourself.`,
 
   'assessment-author': `@assessment-author
-- Role: Authors MCQ / code-output-compare / fill-in-the-blanks payloads. Returns structured payloads only.
+- Role: Authors MCQ / code-output-compare / fill-in-the-blanks / parsons-puzzle / llm-based-auto-rubric payloads. Returns structured payloads only.
 - Permissions: Read only
 - Stats: Pedagogy + distractor quality is the hardest content judgment in this system. Sonnet-class.
-- Capabilities: MCQ pedagogy, code-test design, FITB construction.
-- **Delegate when:** Authoring any new assessment.
+- Capabilities: MCQ pedagogy, code-test design, FITB construction, Parsons distractor design, LLM rubric authoring.
+- **Delegate when:** Authoring any new assessment (multiple-choice, code-output-compare, fill-in-the-blanks, parsons-puzzle, llm-based-auto-rubric).
 - **Don't delegate when:** Re-running create_assessment with the same payload (no LLM work needed).
 - **Rule of thumb:** New question content → @assessment-author. Re-stamp existing payload → tool only.`,
 
