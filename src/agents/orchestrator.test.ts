@@ -53,9 +53,14 @@ describe('createCodioOrchestratorAgent', () => {
     expect(a.config.model).toBe('us.anthropic.claude-sonnet-4-6');
   });
 
-  test('permissions undefined (orchestrator gets default broad permissions)', () => {
+  test('mode is primary (matches built-in build agent)', () => {
     const a = createCodioOrchestratorAgent();
-    expect(a.config.permission).toBeUndefined();
+    expect(a.config.mode).toBe('primary');
+  });
+
+  test('question permission is allow (enables interactive UI)', () => {
+    const a = createCodioOrchestratorAgent();
+    expect(a.config.permission?.question).toBe('allow');
   });
 
   test('temperature default 0.1', () => {

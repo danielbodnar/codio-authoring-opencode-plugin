@@ -152,9 +152,13 @@ export function createCodioOrchestratorAgent(
     description:
       'Primary orchestrator for Codio guide authoring. Owns the workflow lifecycle, the outline approval gate, and routing to subagents/tools.',
     config: {
+      mode: 'primary',
       temperature: 0.1,
       model,
       prompt,
+      permission: {
+        question: 'allow',
+      },
     },
   };
 }

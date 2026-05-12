@@ -19,6 +19,14 @@ export interface AgentConfig {
     write?: 'allow' | 'deny';
     edit?: 'allow' | 'deny';
     bash?: 'allow' | 'deny';
+    /**
+     * Gates the built-in interactive question capability — when 'allow',
+     * the agent can render multiple-choice + type-your-own prompts to the
+     * user via opencode's question UI. Set this on primary agents so they
+     * behave like the built-in `build` agent during clarification.
+     */
+    question?: 'allow' | 'ask' | 'deny';
+    webfetch?: 'allow' | 'deny';
   };
 }
 
