@@ -1,5 +1,5 @@
 {
-  "name": "codio-authoring-opencode",
+  "name": "@codio/authoring-opencode",
   "version": "0.1.0",
   "description": "Opencode plugin for authoring Codio guide assignments — orchestrator, subagents, tools, and skills.",
   "type": "module",
