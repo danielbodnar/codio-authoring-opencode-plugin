@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Sample startup.sh — drop a copy into your Codio workspace root (renamed to
+# startup.sh) so the plugin is installed and built on container boot.
+set -euo pipefail
+
+REPO_URL="${CODIO_PLUGIN_REPO:-https://github.com/<owner>/codio-authoring-opencode}"
+REF="${CODIO_PLUGIN_REF:-main}"
+PLUGIN_DIR=".guides/secure/codio-authoring-opencode"
+
+if ! command -v opencode >/dev/null 2>&1; then
+  echo "[startup] installing opencode..."
+  curl -fsSL https://opencode.ai/install | bash
+fi
+
+if [ -d "$PLUGIN_DIR/.git" ]; then
+  echo "[startup] updating $PLUGIN_DIR (ref=$REF)..."
+  git -C "$PLUGIN_DIR" fetch --depth 1 origin "$REF"
+  git -C "$PLUGIN_DIR" checkout -f "$REF"
+  git -C "$PLUGIN_DIR" reset --hard "origin/$REF" 2>/dev/null || true
+else
+  echo "[startup] cloning $PLUGIN_DIR (ref=$REF)..."
+  mkdir -p "$(dirname "$PLUGIN_DIR")"
+  git clone --depth 1 --branch "$REF" "$REPO_URL" "$PLUGIN_DIR"
+fi
+
+echo "[startup] building plugin..."
+( cd "$PLUGIN_DIR" && bun install && bun run build )
+
+# Register with opencode. The exact mechanism depends on opencode plugin
+# discovery — see the project README for the current approach. Common options:
+#   - Edit ~/.config/opencode/config.json to list the plugin's dist/index.js
+#   - Symlink dist/index.js into ~/.config/opencode/plugins/codio-authoring-opencode/
+
+echo "[startup] done."
