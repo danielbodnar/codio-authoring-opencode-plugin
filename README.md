@@ -10,8 +10,10 @@ Add to your workspace's `startup.sh`:
 # Install opencode if missing
 command -v opencode >/dev/null || curl -fsSL https://opencode.ai/install | bash
 
-# Install bun if missing (Codio boxes typically don't ship with it)
+# Install bun if missing (Codio boxes typically don't ship with it).
+# Bun's installer needs `unzip`, which Codio boxes also typically lack.
 if ! command -v bun >/dev/null; then
+  command -v unzip >/dev/null || sudo apt-get update -qq && sudo apt-get install -y -qq unzip
   curl -fsSL https://bun.sh/install | bash
   export PATH="$HOME/.bun/bin:$PATH"
 fi

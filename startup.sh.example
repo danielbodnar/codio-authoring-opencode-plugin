@@ -22,6 +22,15 @@ fi
 # but we still need it available right now for this script).
 if ! command -v bun >/dev/null 2>&1; then
   if [ ! -x "$HOME/.bun/bin/bun" ]; then
+    # Bun's installer needs unzip — Codio boxes don't ship with it.
+    if ! command -v unzip >/dev/null 2>&1; then
+      echo "[startup] installing unzip (required by bun installer)..."
+      if command -v sudo >/dev/null 2>&1; then
+        sudo apt-get update -qq && sudo apt-get install -y -qq unzip
+      else
+        apt-get update -qq && apt-get install -y -qq unzip
+      fi
+    fi
     echo "[startup] installing bun..."
     curl -fsSL https://bun.sh/install | bash
   fi
