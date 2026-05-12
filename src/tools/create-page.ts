@@ -32,25 +32,37 @@ export const createPageInputSchema = z
 
 export type CreatePageInput = z.infer<typeof createPageInputSchema>;
 
+export interface FileEntry {
+  path: string;
+  panel: number;
+  action: string;
+}
+
 export interface PageJson {
   id: string;
   title: string;
-  type: (typeof PAGE_TYPES)[number];
+  type: 'page';
+  contentType: 'markdown';
   layout: (typeof PAGE_LAYOUTS)[number];
-  learningObjectives: string[];
-  files?: string[];
+  files: FileEntry[];
+  teacherOnly: boolean;
+  learningObjectives: string;
 }
 
 export function buildPageJson(input: CreatePageInput): PageJson {
-  const json: PageJson = {
+  const files: FileEntry[] =
+    input.layout === '2-panels-tree' && input.files && input.files.length > 0
+      ? input.files.map((path) => ({ path, panel: 0, action: 'open' }))
+      : [];
+
+  return {
     id: generateUuidV4(),
     title: input.title,
-    type: input.type,
+    type: 'page',
+    contentType: 'markdown',
     layout: input.layout,
-    learningObjectives: input.learningObjectives,
+    files,
+    teacherOnly: false,
+    learningObjectives: input.learningObjectives.join('; '),
   };
-  if (input.layout === '2-panels-tree' && input.files) {
-    json.files = input.files;
-  }
-  return json;
 }

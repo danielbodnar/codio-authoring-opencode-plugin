@@ -8,7 +8,7 @@ const baseInput: CreatePageInput = {
   title: 'Intro to Loops',
   type: 'instructional',
   layout: '1-panel',
-  learningObjectives: ['Explain what a loop is'],
+  learningObjectives: ['Explain what a loop is', 'Use a for loop'],
   markdownBody: '# Intro to Loops\n\nLoops repeat work.',
 };
 
@@ -18,26 +18,51 @@ describe('buildPageJson', () => {
     expect(isUuidV4(json.id)).toBe(true);
   });
 
-  test('copies title/type/layout/learningObjectives verbatim', () => {
+  test('type is always the literal "page" — input categorization is not serialized', () => {
+    const json = buildPageJson(baseInput);
+    expect(json.type).toBe('page');
+  });
+
+  test('contentType is always "markdown"', () => {
+    expect(buildPageJson(baseInput).contentType).toBe('markdown');
+  });
+
+  test('teacherOnly is always false', () => {
+    expect(buildPageJson(baseInput).teacherOnly).toBe(false);
+  });
+
+  test('copies title and layout verbatim', () => {
     const json = buildPageJson(baseInput);
     expect(json.title).toBe(baseInput.title);
-    expect(json.type).toBe(baseInput.type);
     expect(json.layout).toBe(baseInput.layout);
-    expect(json.learningObjectives).toEqual(baseInput.learningObjectives);
   });
 
-  test('1-panel layout omits files', () => {
-    const json = buildPageJson(baseInput);
-    expect(json.files).toBeUndefined();
+  test('joins learningObjectives array with "; " into a string', () => {
+    expect(buildPageJson(baseInput).learningObjectives).toBe(
+      'Explain what a loop is; Use a for loop',
+    );
   });
 
-  test('2-panels-tree layout includes files array', () => {
+  test('empty learningObjectives array becomes empty string', () => {
+    expect(
+      buildPageJson({ ...baseInput, learningObjectives: [] }).learningObjectives,
+    ).toBe('');
+  });
+
+  test('1-panel layout has empty files array', () => {
+    expect(buildPageJson(baseInput).files).toEqual([]);
+  });
+
+  test('2-panels-tree layout builds files entries with panel=0 and action="open"', () => {
     const json = buildPageJson({
       ...baseInput,
       layout: '2-panels-tree',
-      files: ['src/example.py'],
+      files: ['solution.py', 'README.md'],
     });
-    expect(json.files).toEqual(['src/example.py']);
+    expect(json.files).toEqual([
+      { path: 'solution.py', panel: 0, action: 'open' },
+      { path: 'README.md', panel: 0, action: 'open' },
+    ]);
   });
 
   test('two invocations produce different UUIDs', () => {
