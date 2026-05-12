@@ -31,11 +31,20 @@ cd "$PLUGIN_DIR"
 bun install
 bun run build
 
-# Register with opencode — auto-discovered from ~/.config/opencode/plugins/
+# Register the plugin — opencode auto-discovers from ~/.config/opencode/plugins/
 mkdir -p ~/.config/opencode/plugins
 cat > ~/.config/opencode/plugins/codio-authoring.js <<EOF
 export { default } from '$(pwd)/dist/index.js';
 EOF
+
+# Register the skills — opencode discovers SKILL.md files from
+# ~/.config/opencode/skills/<name>/. Plugin source dirs aren't scanned.
+mkdir -p ~/.config/opencode/skills
+for d in src/skills/*/; do
+  name=$(basename "$d")
+  rm -rf ~/.config/opencode/skills/"$name"
+  cp -r "$d" ~/.config/opencode/skills/"$name"
+done
 ```
 
 See [`startup.sh.example`](startup.sh.example) for the full version, including version pinning via `CODIO_PLUGIN_REF=<branch-or-tag>`.

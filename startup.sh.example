@@ -75,4 +75,22 @@ export { default } from '$PLUGIN_ENTRY_ABS';
 EOF
 echo "[startup] registered plugin at $OPENCODE_PLUGIN_DIR/codio-authoring.js"
 
+# ── register skills ─────────────────────────────────────────────────────────
+# opencode discovers skills from ~/.config/opencode/skills/<name>/SKILL.md
+# (global) or .opencode/skills/<name>/SKILL.md (project-local). It does NOT
+# scan arbitrary plugin directories, so we copy each skill into the global
+# discovery path. Each boot wipes and re-copies so updates from `git pull`
+# propagate.
+OPENCODE_SKILLS_DIR="$HOME/.config/opencode/skills"
+mkdir -p "$OPENCODE_SKILLS_DIR"
+skill_count=0
+for skill_dir in "$PLUGIN_DIR"/src/skills/*/; do
+  [ -d "$skill_dir" ] || continue
+  skill_name=$(basename "$skill_dir")
+  rm -rf "$OPENCODE_SKILLS_DIR/$skill_name"
+  cp -r "$skill_dir" "$OPENCODE_SKILLS_DIR/$skill_name"
+  skill_count=$((skill_count + 1))
+done
+echo "[startup] registered $skill_count skills under $OPENCODE_SKILLS_DIR"
+
 echo "[startup] done."
