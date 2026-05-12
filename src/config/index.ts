@@ -9,7 +9,7 @@ export const agentOverrideSchema = z.object({
   model: z.string().optional(),
   prompt: z.string().optional(),
   appendPrompt: z.string().optional(),
-  temperature: z.number().optional(),
+  temperature: z.number().min(0).max(2).optional(),
   skills: z.array(z.string()).optional(),
 });
 
@@ -41,6 +41,23 @@ export function loadPluginConfig(directory: string): PluginConfig {
   if (!existsSync(candidate)) {
     return pluginConfigSchema.parse({});
   }
-  const raw = JSON.parse(readFileSync(candidate, 'utf8'));
-  return pluginConfigSchema.parse(raw);
+  const text = readFileSync(candidate, 'utf8');
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`Invalid JSON in ${candidate}: ${msg}`);
+  }
+  try {
+    return pluginConfigSchema.parse(raw);
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      const detail = err.issues
+        .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+        .join('; ');
+      throw new Error(`Invalid config in ${candidate}: ${detail}`);
+    }
+    throw err;
+  }
 }
