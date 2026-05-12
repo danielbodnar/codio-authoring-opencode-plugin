@@ -1,10 +1,10 @@
-# @codio-ai/authoring-opencode
+# @codio-ai/opencode-authoring-agent
 
 An [opencode](https://opencode.ai) plugin for authoring Codio guide assignments. Provides a `codio-orchestrator` primary agent, five subagents (outline-architect, page-author, assessment-author, source-ingester, validator), three tools (`create_page`, `create_assessment`, `validate_guide`), and twelve skills (six workflows + six reference skills).
 
 ## Install (per Codio workspace)
 
-Published on npm as [`@codio-ai/authoring-opencode`](https://www.npmjs.com/package/@codio-ai/authoring-opencode). Add to your workspace's `startup.sh`:
+Published on npm as [`@codio-ai/opencode-authoring-agent`](https://www.npmjs.com/package/@codio-ai/opencode-authoring-agent). Add to your workspace's `startup.sh`:
 
 ```bash
 # Install opencode if missing
@@ -20,12 +20,12 @@ if ! command -v npm >/dev/null; then
 fi
 
 # Install plugin — postinstall registers it with opencode automatically
-npm install -g @codio-ai/authoring-opencode@latest
+npm install -g @codio-ai/opencode-authoring-agent@latest
 ```
 
 See [`startup.sh.example`](startup.sh.example) for the full version with error handling.
 
-To pin a version: `npm install -g @codio-ai/authoring-opencode@1.2.3`.
+To pin a version: `npm install -g @codio-ai/opencode-authoring-agent@1.2.3`.
 
 ## What gets installed where
 
@@ -34,7 +34,7 @@ After `npm install -g`, the package's postinstall script writes:
 - `~/.config/opencode/plugins/codio-authoring.js` — a tiny wrapper that re-exports the plugin from its installed location (so node_modules resolve correctly)
 - `~/.config/opencode/skills/<name>/SKILL.md` — all 12 skills (6 workflow + 6 reference), copied from the package
 
-To remove cleanly: `npm uninstall -g @codio-ai/authoring-opencode` — the package's preuninstall script removes the wrapper and skills.
+To remove cleanly: `npm uninstall -g @codio-ai/opencode-authoring-agent` — the package's preuninstall script removes the wrapper and skills.
 
 To re-run registration manually (e.g. after editing skills locally during development): `codio-authoring-register`.
 

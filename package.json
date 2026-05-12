@@ -1,5 +1,5 @@
 {
-  "name": "@codio-ai/authoring-opencode",
+  "name": "@codio-ai/opencode-authoring-agent",
   "version": "0.1.0",
   "description": "Opencode plugin for authoring Codio guide assignments — orchestrator, subagents, tools, and skills.",
   "type": "module",
@@ -31,10 +31,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/<owner>/codio-authoring-opencode.git"
+    "url": "https://github.com/codio-extensions/codio-authoring-opencode-plugin.git"
   },
-  "homepage": "https://github.com/<owner>/codio-authoring-opencode#readme",
-  "bugs": "https://github.com/<owner>/codio-authoring-opencode/issues",
+  "homepage": "https://github.com/codio-extensions/codio-authoring-opencode-plugin#readme",
+  "bugs": "https://github.com/codio-extensions/codio-authoring-opencode-plugin/issues",
   "engines": {
     "node": ">=20"
   },
