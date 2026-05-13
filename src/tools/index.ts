@@ -55,4 +55,12 @@ export const validate_guide = tool({
 
 // ── aggregation ──────────────────────────────────────────────────────────────
 
-export const tools = { create_page, create_assessment, validate_guide };
+// Annotated as Record<string, unknown> to avoid the inferred type referencing
+// `zod` through @opencode-ai/plugin's transitive paths (TS2742 portability
+// warning). The plugin host reads these at runtime by shape, not by static
+// type, so the loose annotation is safe.
+export const tools: Record<string, unknown> = {
+  create_page,
+  create_assessment,
+  validate_guide,
+};
