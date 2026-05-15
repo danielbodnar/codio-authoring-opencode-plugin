@@ -32,22 +32,8 @@ const CodioAuthoringPlugin = (async (ctx: { directory: string }) => {
       if (!providerRoot['amazon-bedrock']) {
         providerRoot['amazon-bedrock'] = { models: {} };
       }
-      const bedrock = providerRoot['amazon-bedrock'] as {
-        models?: Record<string, unknown>;
-        options?: Record<string, unknown>;
-      };
+      const bedrock = providerRoot['amazon-bedrock'] as { models?: Record<string, unknown> };
       if (!bedrock.models) bedrock.models = {};
-      // Bedrock SDK requires a region even with AWS_BEARER_TOKEN_BEDROCK.
-      // Default to us-east-2 (the us.anthropic.* inference profiles are US-region).
-      // Env vars (AWS_REGION / AWS_DEFAULT_REGION) and user config still win.
-      if (!bedrock.options) bedrock.options = {};
-      if (
-        !(bedrock.options as Record<string, unknown>).region &&
-        !process.env.AWS_REGION &&
-        !process.env.AWS_DEFAULT_REGION
-      ) {
-        (bedrock.options as Record<string, unknown>).region = 'us-east-2';
-      }
       for (const [key, def] of Object.entries(DEFAULT_BEDROCK_MODELS)) {
         if (!bedrock.models[key]) {
           bedrock.models[key] = { ...def };

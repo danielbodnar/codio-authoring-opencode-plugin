@@ -124,10 +124,6 @@ describe('CodioAuthoringPlugin', () => {
       expect(bedrock).toBeDefined();
       expect(bedrock?.models['sonnet-4-6']?.id).toBe('us.anthropic.claude-sonnet-4-6');
       expect(bedrock?.models['haiku-4-5']?.id).toBe('us.anthropic.claude-haiku-4-5-20251001-v1:0');
-      const bedrockWithOpts = bedrock as unknown as {
-        options?: { region?: string };
-      };
-      expect(bedrockWithOpts.options?.region).toBe('us-east-2');
     } finally {
       ctx.cleanup();
     }

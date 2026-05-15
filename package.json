@@ -1,6 +1,6 @@
 {
   "name": "@codio-ai/opencode-authoring-agent",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "description": "Opencode plugin for authoring Codio guide assignments — orchestrator, subagents, tools, and skills.",
   "type": "module",
   "main": "dist/index.js",
@@ -11,16 +11,10 @@
       "types": "./dist/index.d.ts"
     }
   },
-  "files": [
-    "dist",
-    "src/skills",
-    "bin",
-    "README.md",
-    "LICENSE"
-  ],
+  "files": ["dist", "src/skills", "bin", "README.md", "LICENSE"],
   "bin": {
-    "codio-authoring-register": "bin/codio-authoring-register.js",
-    "codio-authoring-unregister": "bin/codio-authoring-unregister.js"
+    "codio-authoring-register": "./bin/codio-authoring-register.js",
+    "codio-authoring-unregister": "./bin/codio-authoring-unregister.js"
   },
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target node --format esm --external @opencode-ai/plugin --external @opencode-ai/sdk --external zod && tsc --emitDeclarationOnly",
@@ -33,17 +27,11 @@
     "check": "biome check --write .",
     "check:ci": "biome check ."
   },
-  "keywords": [
-    "opencode",
-    "opencode-plugin",
-    "codio",
-    "assignment-authoring",
-    "education"
-  ],
+  "keywords": ["opencode", "opencode-plugin", "codio", "assignment-authoring", "education"],
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codio-extensions/codio-authoring-opencode-plugin.git"
+    "url": "https://github.com/codio-extensions/codio-authoring-opencode-plugin.git"
   },
   "homepage": "https://github.com/codio-extensions/codio-authoring-opencode-plugin#readme",
   "bugs": "https://github.com/codio-extensions/codio-authoring-opencode-plugin/issues",
