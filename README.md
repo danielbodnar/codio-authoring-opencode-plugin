@@ -71,6 +71,18 @@ Auth: set one of —
 
 The plugin does not manage credentials; it relies on opencode's underlying AWS SDK to pick them up from the environment.
 
+Region: the plugin defaults the Bedrock provider to `us-east-2` (the `us.anthropic.*` inference profiles are US-region). Override via `AWS_REGION` / `AWS_DEFAULT_REGION` env vars, or in `opencode.json`:
+
+```jsonc
+{
+  "provider": {
+    "amazon-bedrock": {
+      "options": { "region": "us-west-2" }
+    }
+  }
+}
+```
+
 ## Configuration
 
 Plugin config (optional) lives at `<workspace>/codio-authoring.json`. All fields optional:
