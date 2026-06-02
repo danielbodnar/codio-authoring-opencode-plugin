@@ -39,6 +39,15 @@ A quick map of the opencode authoring plugin's essential files and what they do.
 - Uses `amazon-bedrock/sonnet-4-6` or `-haiku-4-5` per agent role
 - Defines permissions (read/write/edit/bash/question/webfetch)
 
+**`src/agents/page-author.ts`** — Extended with 5 Codio Cardinal Rules in the system prompt:
+1. Freeze code directives — language-correct `FREEZE CODE BEGIN/END` around scaffold code
+2. Try It buttons — `{Try it}(command)` on every executable unfrozen code block
+3. Adaptive file instructions — checks `layoutConfig.openFiles`; uses "Look at" vs "Open" accordingly
+4. No duplicate page title — body must not start with an H1 that repeats the JSON title
+5. Visualizer file references — local file paths only, not URLs
+
+Draft mode now accepts an optional `layoutConfig: { openFiles: string[] }` input from the orchestrator.
+
 ## Tools
 
 **`src/tools/index.ts`** — Tool aggregation. Responsibilities:
@@ -51,16 +60,18 @@ A quick map of the opencode authoring plugin's essential files and what they do.
 - Validates input schema (workspace, chapterFolder, pageName, stem, learningObjectives, files)
 - Builds Codio page JSON shape: `{ type: 'page', contentType: 'markdown', teacherOnly: false, ... }`
 - Atomic write via `wx` flag; kebab-case regex on chapterFolder (path traversal guard)
+- `validateFreezeDirectives(markdownBody)` — exported helper that checks all fenced code blocks for unmatched `FREEZE CODE BEGIN/END` pairs and correct language-specific comment prefix (`#` Python, `//` JS/Java, `--` SQL). Called before write; throws on violation.
 
 **`src/tools/create-assessment.ts`** — Assessment creation. Responsibilities:
 - Discriminated union: type-specific validation and handling per assessment type
 - Handles taskId generation, atomic file writes, solution files for auto-rubric
 - Returns taskId, jsonPath, embedLine for orchestrator
 
-**`src/tools/validate-guide.ts`** — Structural validator. Responsibilities:
-- Checks: invalid_uuid, orphan_order_stem, broken_assessment_ref, taskid_filename_mismatch, missing_content_dir
+**`src/tools/validate-guide.ts`** — Structural + quality validator. Responsibilities:
+- Structural checks (error severity): invalid_uuid, orphan_order_stem, broken_assessment_ref, taskid_filename_mismatch, missing_content_dir, freeze_syntax_error, try_it_syntax_error
+- Quality checks (warning severity): double_header, missing_referenced_file
 - Type-agnostic assessment validation via `ANY_TASKID_RE`
-- Returns findings[] + passed boolean
+- Returns findings[] + passed boolean — `passed` fails only on error-severity findings; warnings surface without blocking
 
 ## Utilities
 
@@ -110,12 +121,16 @@ Copied to `~/.config/opencode/skills/` by postinstall script.
 
 ## Tests
 
-All test files are colocated with their subjects (e.g., `src/index.test.ts` tests `src/index.ts`). Run via `bun test`. 111 tests covering:
+All test files are colocated with their subjects (e.g., `src/index.test.ts` tests `src/index.ts`). Run via `bun test`. 127 tests covering:
 - Plugin registration and agent creation
 - Config loading and model defaults
 - Tool execution (page, assessment, validation)
+- Freeze directive validation (matched pairs, correct comment prefix per language)
 - UUID/taskId generation and validation
 - Skill availability and structure
+- Validate-guide quality checks (double_header, freeze_syntax_error, try_it_syntax_error, missing_referenced_file)
+
+Test fixtures for validate-guide live in `src/tools/test/fixtures/`: valid-guide, broken-uuids, orphan-order, broken-embed, taskid-mismatch, double-header, bad-freeze, bad-try-it, missing-file.
 
 ## Key Invariants
 
@@ -125,6 +140,9 @@ All test files are colocated with their subjects (e.g., `src/index.test.ts` test
 - **Type-agnostic assessment validation**: validator uses `ANY_TASKID_RE` to validate all assessment types generically
 - **Path traversal guard**: `create-page.ts` validates chapterFolder against kebab-case regex
 - **Bearer token + region**: AWS Bedrock SDK needs a region even with `AWS_BEARER_TOKEN_BEDROCK`; users must set `AWS_REGION` env var
+- **Freeze directives**: `FREEZE CODE BEGIN/END` must be paired and use the correct comment prefix for the code block language — enforced by `validateFreezeDirectives` at write time and by `validate_guide` at scan time
+- **No duplicate H1**: page markdown body must not open with an H1 that matches the page title — enforced as a `double_header` warning in `validate_guide`
+- **Warnings vs. errors**: `validate_guide` `passed` field is `true` when there are zero error-severity findings; warning-severity findings (double_header, missing_referenced_file) surface in findings[] but do not fail the gate
 
 ## Build and Publish
 
