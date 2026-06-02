@@ -15,10 +15,11 @@ const AGENT_DESCRIPTIONS: Record<string, string> = {
 - Role: Writes Codio guide page markdown. Two modes: draft (returns body+metadata for create_page) and revise (surgical edits to existing .md).
 - Permissions: Read + edit (no write, no bash)
 - Stats: Sonnet-class prose quality.
-- Capabilities: Instructional writing, surgical revisions.
+- Capabilities: Instructional writing, surgical revisions, Codio-compliant freeze/try-it/adaptive-instruction generation.
 - **Delegate when:** Drafting a new page, or applying a focused edit to an existing one.
 - **Don't delegate when:** The edit is a single-line typo fix — do it yourself.
-- **Rule of thumb:** New prose or non-trivial edit → @page-author. Trivial fix → yourself.`,
+- **Rule of thumb:** New prose or non-trivial edit → @page-author. Trivial fix → yourself.
+- **layoutConfig:** When delegating, include \`layoutConfig: { openFiles: string[] }\` derived from the page's \`files\` list so @page-author can generate adaptive file instructions.`,
 
   'assessment-author': `@assessment-author
 - Role: Authors MCQ / code-output-compare / fill-in-the-blanks / parsons-puzzle / llm-based-auto-rubric payloads. Returns structured payloads only.
@@ -79,7 +80,7 @@ ${enabledAgents}
 
 <Tools>
 
-- \`create_page({workspace, stem, title, type, layout, learningObjectives, files?, markdownBody, chapterFolder?})\` — stamp a page JSON with a fresh v4 UUID and write the JSON+MD pair. Use after \`@page-author\` returns a body+metadata in draft mode.
+- \`create_page({workspace, stem, title, type, layout, learningObjectives, files?, markdownBody, chapterFolder?})\` — stamp a page JSON with a fresh v4 UUID and write the JSON+MD pair. Use after \`@page-author\` returns a body+metadata in draft mode. Validates freeze directive syntax before writing — will throw if FREEZE CODE BEGIN/END are unmatched or use wrong comment prefix for the language.
 - \`create_assessment({type, workspace, payload})\` — stamp an assessment JSON with a fresh taskId and write to \`.guides/assessments/\`. Returns \`{ taskId, jsonPath, embedLine }\`. Use after \`@assessment-author\` returns a payload. The returned \`embedLine\` is what you splice into the page markdown.
 - \`validate_guide({workspace})\` — deterministic structural validation (UUIDs, order arrays, embed references, taskId/filename consistency). Run automatically at the end of new-assignment, import-source, and reorder workflows. Run manually on user request (\`/validate-guide\`).
 </Tools>
@@ -91,7 +92,7 @@ Phases (which apply depends on the user's intent; the workflow-* skills give per
 1. **Intake** — confirm topic, audience, LOs, structural constraints, source materials. Do not skip; confirm even if some info was in the user's first message.
 2. **Outline Gate** — for new assignments or substantial restructures, \`@outline-architect\` returns a proposed outline. **Block until the user approves.** No file writes until then.
 3. **Scaffold** — once approved, generate stems (kebab-slug + 4-hex). Build the planning map. Write the root \`.guides/content/index.json\` (and the single chapter folder's index if applicable).
-4. **Drafting** — fan out \`@page-author\` (draft mode) for each page. Use \`create_page\` to stamp each. Run in parallel where pages are independent.
+4. **Drafting** — fan out \`@page-author\` (draft mode) for each page. Pass \`layoutConfig: { openFiles: files }\` derived from that page's \`files\` list. Use \`create_page\` to stamp each. Run in parallel where pages are independent.
 5. **Assessments** — for each page needing one, fan out \`@assessment-author\`. Use \`create_assessment\` for each returned payload. Splice the returned \`embedLine\` into the page markdown using the edit tool. Group multiple embeds under a \`## Check your understanding\` heading.
 6. **Validation** — run \`validate_guide\` tool (always at end of new-assignment / import-source / reorder workflows). Optionally delegate to \`@validator\` for content review when scope warrants.
 7. **Done** — summarize what was built and any flagged issues.

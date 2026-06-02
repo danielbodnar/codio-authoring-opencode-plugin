@@ -57,4 +57,52 @@ describe('validateGuideHandler', () => {
       result.findings.some((f) => f.category === 'missing_content_dir'),
     ).toBe(true);
   });
+
+  test('double-header reports double_header warning', async () => {
+    const result = await validateGuideHandler({
+      workspace: join(fixtures, 'double-header'),
+    });
+    expect(result.findings.some((f) => f.category === 'double_header')).toBe(true);
+    const warning = result.findings.find((f) => f.category === 'double_header');
+    expect(warning?.severity).toBe('warning');
+  });
+
+  test('double-header still passes (warnings do not fail)', async () => {
+    const result = await validateGuideHandler({
+      workspace: join(fixtures, 'double-header'),
+    });
+    expect(result.passed).toBe(true);
+  });
+
+  test('bad-freeze reports freeze_syntax_error', async () => {
+    const result = await validateGuideHandler({
+      workspace: join(fixtures, 'bad-freeze'),
+    });
+    expect(result.findings.some((f) => f.category === 'freeze_syntax_error')).toBe(true);
+    expect(result.passed).toBe(false);
+  });
+
+  test('bad-try-it reports try_it_syntax_error', async () => {
+    const result = await validateGuideHandler({
+      workspace: join(fixtures, 'bad-try-it'),
+    });
+    expect(result.findings.some((f) => f.category === 'try_it_syntax_error')).toBe(true);
+    expect(result.passed).toBe(false);
+  });
+
+  test('missing-file reports missing_referenced_file warning', async () => {
+    const result = await validateGuideHandler({
+      workspace: join(fixtures, 'missing-file'),
+    });
+    expect(result.findings.some((f) => f.category === 'missing_referenced_file')).toBe(true);
+    const warning = result.findings.find((f) => f.category === 'missing_referenced_file');
+    expect(warning?.severity).toBe('warning');
+  });
+
+  test('missing-file still passes (warnings do not fail)', async () => {
+    const result = await validateGuideHandler({
+      workspace: join(fixtures, 'missing-file'),
+    });
+    expect(result.passed).toBe(true);
+  });
 });

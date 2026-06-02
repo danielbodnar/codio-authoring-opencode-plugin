@@ -1,0 +1,12 @@
+{
+  "id": "55555555-eeee-4fff-8000-111111111111",
+  "title": "Data Structures",
+  "type": "page",
+  "contentType": "markdown",
+  "layout": "2-panels-tree",
+  "files": [
+    { "path": "solution.py", "panel": 0, "action": "open" }
+  ],
+  "teacherOnly": false,
+  "learningObjectives": ""
+}

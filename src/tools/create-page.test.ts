@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { isUuidV4 } from '../utils/uuid';
-import { buildPageJson, type CreatePageInput } from './create-page';
+import { buildPageJson, validateFreezeDirectives, type CreatePageInput } from './create-page';
 
 const baseInput: CreatePageInput = {
   workspace: '/tmp/ws',
@@ -70,6 +70,61 @@ describe('buildPageJson', () => {
     const a = buildPageJson(baseInput);
     const b = buildPageJson(baseInput);
     expect(a.id).not.toBe(b.id);
+  });
+});
+
+describe('validateFreezeDirectives', () => {
+  test('returns no errors for markdown with no freeze directives', () => {
+    const md = '```python\nprint("hello")\n```\n';
+    expect(validateFreezeDirectives(md)).toEqual([]);
+  });
+
+  test('returns no errors for well-formed Python freeze block', () => {
+    const md = '```python\n# FREEZE CODE BEGIN\ndef f(): pass\n# FREEZE CODE END\n```\n';
+    expect(validateFreezeDirectives(md)).toEqual([]);
+  });
+
+  test('returns no errors for well-formed JavaScript freeze block', () => {
+    const md = '```javascript\n// FREEZE CODE BEGIN\nfunction f() {}\n// FREEZE CODE END\n```\n';
+    expect(validateFreezeDirectives(md)).toEqual([]);
+  });
+
+  test('returns no errors for well-formed SQL freeze block', () => {
+    const md = '```sql\n-- FREEZE CODE BEGIN\nSELECT 1;\n-- FREEZE CODE END\n```\n';
+    expect(validateFreezeDirectives(md)).toEqual([]);
+  });
+
+  test('reports error when FREEZE CODE BEGIN has no matching END', () => {
+    const md = '```python\n# FREEZE CODE BEGIN\ndef f(): pass\n```\n';
+    const errors = validateFreezeDirectives(md);
+    expect(errors.length).toBe(1);
+    expect(errors[0]).toContain('unmatched');
+  });
+
+  test('reports error when FREEZE CODE END has no matching BEGIN', () => {
+    const md = '```python\ndef f(): pass\n# FREEZE CODE END\n```\n';
+    const errors = validateFreezeDirectives(md);
+    expect(errors.length).toBe(1);
+    expect(errors[0]).toContain('unmatched');
+  });
+
+  test('reports error when Python block uses // comment prefix', () => {
+    const md = '```python\n// FREEZE CODE BEGIN\ndef f(): pass\n// FREEZE CODE END\n```\n';
+    const errors = validateFreezeDirectives(md);
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors[0]).toContain('expected "#"');
+  });
+
+  test('reports error when JavaScript block uses # comment prefix', () => {
+    const md = '```javascript\n# FREEZE CODE BEGIN\nfunction f() {}\n# FREEZE CODE END\n```\n';
+    const errors = validateFreezeDirectives(md);
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors[0]).toContain('expected "//"');
+  });
+
+  test('returns no errors for plain code block without freeze directives', () => {
+    const md = '```javascript\nconsole.log("hi");\n```\n';
+    expect(validateFreezeDirectives(md)).toEqual([]);
   });
 });
 
@@ -167,6 +222,21 @@ describe('createPageHandler', () => {
     await expect(
       createPageHandler({ ...baseInput, chapterFolder: '/etc/passwd' }),
     ).rejects.toThrow();
+  });
+
+  test('createPageHandler rejects markdown with unmatched freeze directive', async () => {
+    const ws = makeWorkspace();
+    try {
+      await expect(
+        createPageHandler({
+          ...baseInput,
+          workspace: ws,
+          markdownBody: '```python\n# FREEZE CODE BEGIN\ndef f(): pass\n```\n',
+        }),
+      ).rejects.toThrow(/Freeze directive validation failed/);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
   });
 
   test('createPageHandler rejects when md exists even though json does not', async () => {

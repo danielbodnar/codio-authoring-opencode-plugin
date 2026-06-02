@@ -4,6 +4,44 @@ import { z } from 'zod';
 import { resolveCodioPaths } from '../utils/codio-paths';
 import { generateUuidV4 } from '../utils/uuid';
 
+const LANG_COMMENT_PREFIX: Record<string, string> = {
+  python: '#', py: '#', bash: '#', sh: '#', ruby: '#', rb: '#',
+  javascript: '//', js: '//', typescript: '//', ts: '//',
+  java: '//', c: '//', cpp: '//', 'c++': '//',
+  sql: '--',
+};
+
+export function validateFreezeDirectives(markdownBody: string): string[] {
+  const errors: string[] = [];
+  const fenceRe = /^```(\w*)\n([\s\S]*?)^```/gm;
+  let match: RegExpExecArray | null;
+  while ((match = fenceRe.exec(markdownBody)) !== null) {
+    const lang = (match[1] ?? '').toLowerCase();
+    const code = match[2] ?? '';
+    const beginCount = (code.match(/FREEZE CODE BEGIN/g) ?? []).length;
+    const endCount = (code.match(/FREEZE CODE END/g) ?? []).length;
+    if (beginCount !== endCount) {
+      errors.push(
+        `\`\`\`${lang || 'code'} block has unmatched freeze directives: ${beginCount} FREEZE CODE BEGIN, ${endCount} FREEZE CODE END`,
+      );
+      continue;
+    }
+    if (beginCount === 0) continue;
+    const expectedPrefix = LANG_COMMENT_PREFIX[lang];
+    if (!expectedPrefix) continue;
+    for (const m of code.matchAll(/^(.+?)FREEZE CODE BEGIN/gm)) {
+      const actualPrefix = (m[1] ?? '').trim();
+      if (actualPrefix !== expectedPrefix) {
+        errors.push(
+          `Wrong comment prefix for FREEZE CODE in \`\`\`${lang} block: found "${actualPrefix}", expected "${expectedPrefix}"`,
+        );
+        break;
+      }
+    }
+  }
+  return errors;
+}
+
 export const PAGE_TYPES = [
   'intro',
   'objectives',
@@ -122,5 +160,9 @@ export async function createPageHandler(
   raw: unknown,
 ): Promise<CreatePageResult> {
   const input = createPageInputSchema.parse(raw);
+  const freezeErrors = validateFreezeDirectives(input.markdownBody);
+  if (freezeErrors.length > 0) {
+    throw new Error(`Freeze directive validation failed:\n${freezeErrors.join('\n')}`);
+  }
   return writeCreatedPage(input.workspace, input.chapterFolder, input);
 }
