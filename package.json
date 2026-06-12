@@ -17,7 +17,7 @@
     "codio-authoring-unregister": "./bin/codio-authoring-unregister.js"
   },
   "scripts": {
-    "build": "bun build src/index.ts --outdir dist --target node --format esm --external @opencode-ai/plugin --external @opencode-ai/sdk --external zod && bun build src/codio-scripts/codio-fetch.js src/codio-scripts/codio-publish.js --outdir dist/codio-scripts --target node --format esm && tsc --emitDeclarationOnly",
+    "build": "bun build src/index.ts --outdir dist --target node --format esm --external @opencode-ai/plugin --external @opencode-ai/sdk --external zod && tsc --emitDeclarationOnly",
     "postinstall": "node ./bin/codio-authoring-register.js || true",
     "preuninstall": "node ./bin/codio-authoring-unregister.js || true",
     "test": "bun test",

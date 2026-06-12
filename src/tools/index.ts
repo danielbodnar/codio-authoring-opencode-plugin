@@ -1,6 +1,8 @@
 import { tool } from '@opencode-ai/plugin';
 import { createAssessmentHandler } from './create-assessment';
 import { createPageHandler, createPageInputSchema } from './create-page';
+import { fetchCourseHandler, fetchCourseInputSchema } from './fetch-course';
+import { publishCourseHandler, publishCourseInputSchema } from './publish-course';
 import {
   validateGuideHandler,
   validateGuideInputSchema,
@@ -53,6 +55,28 @@ export const validate_guide = tool({
   },
 });
 
+// ── fetch_course ─────────────────────────────────────────────────────────────
+
+export const fetch_course = tool({
+  description:
+    'Pull an existing Codio course from the platform into an AI-ready local project. Authenticates via CODIO_CLIENT_ID/SECRET env vars, downloads the course export, extracts assignment content, and writes course-manifest.json + course-content/. Returns { outputDir, manifestPath, moduleCount, assignmentCount }.',
+  args: fetchCourseInputSchema.shape,
+  async execute(args) {
+    return JSON.stringify(await fetchCourseHandler(args));
+  },
+});
+
+// ── publish_course ────────────────────────────────────────────────────────────
+
+export const publish_course = tool({
+  description:
+    'Publish Codio course assignments to the platform. Reads course-manifest.json, creates missing courses/modules/assignments, and publishes each one. Skips unchanged assignments by content hash. Returns { published, created, unchanged, skipped }.',
+  args: publishCourseInputSchema.shape,
+  async execute(args) {
+    return JSON.stringify(await publishCourseHandler(args));
+  },
+});
+
 // ── aggregation ──────────────────────────────────────────────────────────────
 
 // Annotated as Record<string, unknown> to avoid the inferred type referencing
@@ -63,4 +87,6 @@ export const tools: Record<string, unknown> = {
   create_page,
   create_assessment,
   validate_guide,
+  fetch_course,
+  publish_course,
 };

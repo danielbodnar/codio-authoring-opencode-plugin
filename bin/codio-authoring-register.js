@@ -64,28 +64,6 @@ function main() {
     count++;
   }
   console.log(`[codio-authoring-register] registered ${count} skills under ${skillsDst}`);
-
-  // 3. Bundled codio scripts — copy into the scripts dirs of the relevant skills.
-  //    These are self-contained esbuild bundles (no node_modules needed at runtime).
-  const bundledScripts = [
-    {
-      src: join(pkgRoot, 'dist', 'codio-scripts', 'codio-fetch.js'),
-      dst: join(skillsDst, 'codio-fetch', 'scripts', 'codio-fetch.js'),
-    },
-    {
-      src: join(pkgRoot, 'dist', 'codio-scripts', 'codio-publish.js'),
-      dst: join(skillsDst, 'codio-publish', 'scripts', 'codio-publish.js'),
-    },
-  ];
-  for (const { src, dst } of bundledScripts) {
-    if (!existsSync(src)) {
-      console.warn(`[codio-authoring-register] bundled script not found at ${src} — skipping.`);
-      continue;
-    }
-    mkdirSync(join(dst, '..'), { recursive: true });
-    cpSync(src, dst);
-  }
-  console.log('[codio-authoring-register] copied bundled codio scripts');
 }
 
 try {
