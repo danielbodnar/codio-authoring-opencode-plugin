@@ -81,7 +81,7 @@ function collectIdFields(value: unknown, out: string[]): void {
 
 function findFirstH1(markdown: string): string | null {
   const match = markdown.match(/^# (.+)$/m);
-  return match ? match[1].trim() : null;
+  return match ? (match[1] ?? '').trim() : null;
 }
 
 function checkFreezeDirectives(markdown: string): string[] {
@@ -103,7 +103,7 @@ function checkFreezeDirectives(markdown: string): string[] {
     const expectedPrefix = LANG_COMMENT_PREFIX[lang];
     if (!expectedPrefix) continue;
     for (const m of code.matchAll(/^(.+?)FREEZE CODE BEGIN/gm)) {
-      const actualPrefix = m[1].trim();
+      const actualPrefix = (m[1] ?? '').trim();
       if (actualPrefix !== expectedPrefix) {
         errors.push(
           `\`\`\`${lang} block uses "${actualPrefix} FREEZE CODE BEGIN", expected "${expectedPrefix} FREEZE CODE BEGIN"`,
