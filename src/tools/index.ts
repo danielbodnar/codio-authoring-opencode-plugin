@@ -70,7 +70,7 @@ export const fetch_course = tool({
 
 export const publish_course = tool({
   description:
-    'Publish Codio course assignments to the platform. Reads course-manifest.json, creates missing courses/modules/assignments, and publishes each one. Skips unchanged assignments by content hash. Returns { published, created, unchanged, skipped }.',
+    'Publish Codio course assignments to the platform. Reads course-manifest.json from manifestPath, creates missing courses/modules/assignments, and publishes each one. Skips unchanged assignments by content hash. Returns { published, created, unchanged, skipped }.',
   args: publishCourseInputSchema.shape,
   async execute(args) {
     return JSON.stringify(await publishCourseHandler(args));

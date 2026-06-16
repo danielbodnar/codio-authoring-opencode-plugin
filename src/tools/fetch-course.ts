@@ -1,20 +1,19 @@
 import { execFile } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   rmSync,
   statSync,
   unlinkSync,
-  writeFileSync,
 } from 'node:fs';
-import { writeFile, mkdir, readdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import codio from 'codio-api-js';
-import { json2csv } from 'json-2-csv';
 import { z } from 'zod';
+import { loadEnvWalkUp } from '../utils/load-env';
 
 const execFileAsync = promisify(execFile);
 
@@ -48,14 +47,6 @@ function codioFolderSlug(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-function toPosixPath(p: string): string {
-  return p.split('/').join('/');
-}
-
-function toManifestPath(manifestPath: string, targetPath: string): string {
-  return toPosixPath(relative(dirname(manifestPath), targetPath) || '.');
 }
 
 async function extractZip(zipPath: string, destDir: string): Promise<void> {
@@ -97,21 +88,28 @@ function copyDir(src: string, dst: string): void {
     const srcPath = join(src, name);
     const dstPath = join(dst, name);
     if (statSync(srcPath).isDirectory()) copyDir(srcPath, dstPath);
-    else {
-      const { copyFileSync } = require('node:fs') as typeof import('node:fs');
-      copyFileSync(srcPath, dstPath);
-    }
+    else copyFileSync(srcPath, dstPath);
   }
 }
 
 export async function fetchCourseHandler(raw: unknown): Promise<FetchCourseResult> {
   const input = fetchCourseInputSchema.parse(raw);
 
+  // Load .env from workspace root (walk up), overriding env vars — .env always wins.
+  loadEnvWalkUp(input.workspace);
+
+  // Dynamic import so codio-api-js (which checks for zstd at load time) doesn't
+  // run at plugin startup and cause opencode to silently drop the whole plugin.
+  const [{ default: codio }, { json2csv }] = await Promise.all([
+    import('codio-api-js'),
+    import('json-2-csv'),
+  ]);
+
   const clientId = process.env['CODIO_CLIENT_ID'];
   const clientSecret = process.env['CODIO_CLIENT_SECRET'];
   if (!clientId || !clientSecret) {
     throw new Error(
-      'CODIO_CLIENT_ID and CODIO_CLIENT_SECRET must be set as environment variables on the box.',
+      'CODIO_CLIENT_ID and CODIO_CLIENT_SECRET must be set in .env at the workspace root or as environment variables.',
     );
   }
 

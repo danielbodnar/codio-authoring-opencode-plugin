@@ -3,16 +3,16 @@ import {
   existsSync,
   readdirSync,
   readFileSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { join, relative } from 'node:path';
-import codio from 'codio-api-js';
 import { z } from 'zod';
+import { loadEnvWalkUp } from '../utils/load-env';
 
 const DEFAULT_STACK = 'e0195698-d647-4490-8834-350583b532eb:latest';
 
 export const publishCourseInputSchema = z.object({
+  workspace: z.string().min(1).describe('Absolute path to the Codio workspace root (where .env lives)'),
   manifestPath: z.string().min(1).describe('Absolute path to course-manifest.json'),
   dryRun: z.boolean().optional().describe('Preview actions without making changes'),
   force: z.boolean().optional().describe('Publish all, bypassing change detection'),
@@ -93,6 +93,13 @@ function computeContentHash(dir: string): string {
 
 export async function publishCourseHandler(raw: unknown): Promise<PublishCourseResult> {
   const input = publishCourseInputSchema.parse(raw);
+
+  // Load .env from workspace root (walk up), overriding env vars — .env always wins.
+  loadEnvWalkUp(input.workspace);
+
+  // Dynamic import so codio-api-js doesn't run at plugin startup (it checks for
+  // zstd at load time and throws if not installed, silently breaking the plugin).
+  const { default: codio } = await import('codio-api-js');
 
   const clientId = process.env['CODIO_CLIENT_ID'];
   const clientSecret = process.env['CODIO_CLIENT_SECRET'];
