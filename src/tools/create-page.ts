@@ -62,7 +62,17 @@ export const createPageInputSchema = z
     type: z.enum(PAGE_TYPES),
     layout: z.enum(PAGE_LAYOUTS),
     learningObjectives: z.array(z.string()).default([]),
-    files: z.array(z.string()).optional(),
+    // Accept either plain path strings or file-entry objects {path,...}
+    // so the LLM can pass either format without errors.
+    files: z.preprocess(
+      (v) =>
+        Array.isArray(v)
+          ? v.map((f) =>
+              typeof f === 'string' ? f : typeof f === 'object' && f !== null && 'path' in f ? String((f as { path: unknown }).path) : f,
+            )
+          : v,
+      z.array(z.string()).optional(),
+    ),
     markdownBody: z.string(),
     chapterFolder: z
       .string()

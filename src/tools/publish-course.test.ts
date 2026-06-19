@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { publishCourseInputSchema } from './publish-course';
 
 describe('publishCourseInputSchema', () => {
-  test('accepts valid input', () => {
+  test('accepts valid input with workspace', () => {
     expect(() =>
       publishCourseInputSchema.parse({
         workspace: '/ws',
@@ -11,10 +11,10 @@ describe('publishCourseInputSchema', () => {
     ).not.toThrow();
   });
 
-  test('rejects missing workspace', () => {
+  test('accepts input without workspace (defaults to CWD)', () => {
     expect(() =>
       publishCourseInputSchema.parse({ manifestPath: '/ws/my-course/course-manifest.json' }),
-    ).toThrow();
+    ).not.toThrow();
   });
 
   test('rejects missing manifestPath', () => {

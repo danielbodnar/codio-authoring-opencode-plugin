@@ -93,8 +93,10 @@ const CodioAuthoringPlugin = (async (ctx: { directory: string }) => {
         typeof orchestratorDef?.config?.prompt === 'string'
           ? orchestratorDef.config.prompt
           : buildOrchestratorPrompt(disabledAgents);
+      const workspaceBlock = `<Workspace>\nWorkspace root: ${ctx.directory}\nAlways pass this exact path as the \`workspace\` argument to all tools.\n</Workspace>`;
       output.system[0] =
         orchestratorPrompt +
+        `\n\n${workspaceBlock}` +
         (output.system[0] ? `\n\n${output.system[0]}` : '');
     },
   };

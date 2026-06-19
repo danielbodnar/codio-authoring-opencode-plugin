@@ -18,7 +18,7 @@ import { loadEnvWalkUp } from '../utils/load-env';
 const execFileAsync = promisify(execFile);
 
 export const fetchCourseInputSchema = z.object({
-  workspace: z.string().min(1).describe('Absolute path to the Codio workspace root'),
+  workspace: z.string().optional().describe('Absolute path to the Codio workspace root (defaults to current working directory)'),
   courseId: z.string().min(1).describe('Codio course ID (32-char hex)'),
   outputDir: z
     .string()
@@ -94,9 +94,10 @@ function copyDir(src: string, dst: string): void {
 
 export async function fetchCourseHandler(raw: unknown): Promise<FetchCourseResult> {
   const input = fetchCourseInputSchema.parse(raw);
+  const workspace = input.workspace?.trim() || process.cwd();
 
   // Load .env from workspace root (walk up), overriding env vars — .env always wins.
-  loadEnvWalkUp(input.workspace);
+  loadEnvWalkUp(workspace);
 
   // Dynamic import so codio-api-js (which checks for zstd at load time) doesn't
   // run at plugin startup and cause opencode to silently drop the whole plugin.
@@ -115,7 +116,7 @@ export async function fetchCourseHandler(raw: unknown): Promise<FetchCourseResul
 
   const domain = input.domain ?? process.env['CODIO_DOMAIN'] ?? 'codio.com';
   const outputFolderName = input.outputDir ?? 'course-project';
-  const outputDir = join(input.workspace, outputFolderName);
+  const outputDir = join(workspace, outputFolderName);
   const contentDir = join(outputDir, 'course-content');
   const manifestPath = join(outputDir, 'course-manifest.json');
   const csvPath = join(outputDir, 'course-assignments.csv');
@@ -175,7 +176,7 @@ export async function fetchCourseHandler(raw: unknown): Promise<FetchCourseResul
       name: a.name, id: a.id, assignmentFolder: a.folder, assignmentPath: a.path,
     }))
   );
-  const csv = await json2csv(rows, { emptyFieldValue: '', prependHeader: true });
+  const csv = json2csv(rows, { emptyFieldValue: '', prependHeader: true });
   await writeFile(csvPath, csv, 'utf8');
 
   // Download course source export ZIP into a temp dir

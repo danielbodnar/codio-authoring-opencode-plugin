@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isTaskId } from '../utils/taskid';
+import type { ProbeableCreateResult } from './create-assessment';
 import {
   buildMcqAssessment,
   createAssessmentHandler,
@@ -395,5 +396,106 @@ describe('createAssessmentHandler — llm-based-auto-rubric', () => {
     } finally {
       rmSync(ws, { recursive: true, force: true });
     }
+  });
+});
+
+// ── probeable-question-act ────────────────────────────────────────────────────
+
+function makeProbWs(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'codio-probeable-'));
+  mkdirSync(join(dir, '.guides', 'assessments'), { recursive: true });
+  return dir;
+}
+
+const baseProbeablePayload = {
+  functionName: 'min_index',
+  functionSignature: 'def min_index(int_list: list[int]) -> int:',
+  problemStatement: 'Find the index of the minimum integer in a list.',
+  inputVariable: 'int_list',
+  inputVariableAnnotation: 'list[int]',
+  defaultInputValue: '[1, 2, 3]',
+  referenceSolution: `def min_index(int_list: list[int]) -> int:\n  if not int_list: return -1\n  return 0`,
+  unitTests: `import unittest\nfrom probeable_min_index import min_index\nclass T(unittest.TestCase):\n  def test_empty(self):\n    self.assertEqual(min_index([]), -1)\n`,
+};
+
+describe('createAssessmentHandler — probeable-question-act', () => {
+  test('taskId starts with test- and assessment JSON type is "test"', async () => {
+    const ws = makeProbWs();
+    try {
+      const result = await createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload }) as ProbeableCreateResult;
+      expect(result.taskId).toMatch(/^test-[1-9][0-9]{9}$/);
+      const json = JSON.parse(readFileSync(result.jsonPath, 'utf8'));
+      expect(json.type).toBe('test');
+      expect(json.taskId).toBe(result.taskId);
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+
+  test('codeEnvConfig is valid JSON with expected fields', async () => {
+    const ws = makeProbWs();
+    try {
+      const result = await createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload }) as ProbeableCreateResult;
+      const cfg = JSON.parse(JSON.parse(readFileSync(result.jsonPath, 'utf8')).source.codeEnvConfig);
+      expect(cfg.type).toBe('python');
+      expect(cfg.subtype).toBe('unittest');
+      expect(cfg.pythonwd).toBe('.guides/secure/unit_tests/probeable_questions');
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+
+  test('student file contains freeze block and default input', async () => {
+    const ws = makeProbWs();
+    try {
+      const result = await createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload }) as ProbeableCreateResult;
+      const content = readFileSync(join(ws, result.studentFilePath), 'utf8');
+      expect(content).toContain('# FREEZE CODE BEGIN');
+      expect(content).toContain('# FREEZE CODE END');
+      expect(content).toContain('int_list: list[int] = [1, 2, 3]');
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+
+  test('probe script contains reference solution and MissingVariableError', async () => {
+    const ws = makeProbWs();
+    try {
+      const result = await createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload }) as ProbeableCreateResult;
+      const content = readFileSync(join(ws, result.probeScriptPath), 'utf8');
+      expect(content).toContain('MissingVariableError');
+      expect(content).toContain('min_index');
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+
+  test('unit test file written to .guides/secure/unit_tests/probeable_questions/', async () => {
+    const ws = makeProbWs();
+    try {
+      const result = await createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload }) as ProbeableCreateResult;
+      expect(result.unitTestPath).toContain('.guides/secure/unit_tests/probeable_questions/');
+      expect(existsSync(join(ws, result.unitTestPath))).toBe(true);
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+
+  test('embedLine uses Check It! label', async () => {
+    const ws = makeProbWs();
+    try {
+      const result = await createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload }) as ProbeableCreateResult;
+      expect(result.embedLine).toMatch(/^\{Check It!\|assessment\}\(test-[1-9][0-9]{9}\)$/);
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+
+  test('suggestedPageMarkdown contains probe button, run button, and embed', async () => {
+    const ws = makeProbWs();
+    try {
+      const result = await createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload }) as ProbeableCreateResult;
+      expect(result.suggestedPageMarkdown).toContain('{Probe Solution}(');
+      expect(result.suggestedPageMarkdown).toContain('{Run it !}(');
+      expect(result.suggestedPageMarkdown).toContain(result.embedLine);
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+
+  test('rejects duplicate functionName', async () => {
+    const ws = makeProbWs();
+    try {
+      await createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload });
+      await expect(
+        createAssessmentHandler({ type: 'probeable-question-act', workspace: ws, payload: baseProbeablePayload }),
+      ).rejects.toThrow();
+    } finally { rmSync(ws, { recursive: true, force: true }); }
   });
 });

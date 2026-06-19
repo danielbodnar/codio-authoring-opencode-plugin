@@ -26,10 +26,10 @@ export const create_page = tool({
 
 export const create_assessment = tool({
   description:
-    'Create a Codio assessment JSON of type multiple-choice, code-output-compare, or fill-in-the-blanks. Generates the taskId, writes to .guides/assessments/, returns { taskId, jsonPath, embedLine }.',
+    'Create a Codio assessment. Type options: multiple-choice, code-output-compare, fill-in-the-blanks, parsons-puzzle, llm-based-auto-rubric, probeable-question-act. Returns { taskId, jsonPath, embedLine } for standard types. For probeable-question-act also returns { studentFilePath, probeScriptPath, probeButtonCommand, runButtonCommand, suggestedPageMarkdown } and writes student file, probe script, and unit test file.',
   args: {
     type: tool.schema
-      .enum(['multiple-choice', 'code-output-compare', 'fill-in-the-blanks'])
+      .enum(['multiple-choice', 'code-output-compare', 'fill-in-the-blanks', 'parsons-puzzle', 'llm-based-auto-rubric', 'probeable-question-act'])
       .describe('Assessment type'),
     workspace: tool.schema
       .string()

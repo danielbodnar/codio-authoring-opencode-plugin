@@ -2,16 +2,16 @@ import { describe, expect, test } from 'bun:test';
 import { fetchCourseInputSchema } from './fetch-course';
 
 describe('fetchCourseInputSchema', () => {
-  test('accepts valid input', () => {
+  test('accepts valid input with workspace', () => {
     expect(() =>
       fetchCourseInputSchema.parse({ workspace: '/ws', courseId: 'abc123' }),
     ).not.toThrow();
   });
 
-  test('rejects missing workspace', () => {
+  test('accepts input without workspace (defaults to CWD)', () => {
     expect(() =>
       fetchCourseInputSchema.parse({ courseId: 'abc123' }),
-    ).toThrow();
+    ).not.toThrow();
   });
 
   test('rejects missing courseId', () => {

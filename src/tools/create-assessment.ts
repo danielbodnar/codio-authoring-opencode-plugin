@@ -11,6 +11,7 @@ const ASSESSMENT_TYPE_TAG: Record<AssessmentType, string | null> = {
   'fill-in-the-blanks': 'Fill in the Blanks',
   'parsons-puzzle': 'Parsons Puzzle',
   'llm-based-auto-rubric': null,
+  'probeable-question-act': 'Advanced Code Test',
 };
 
 interface MetadataTag {
@@ -504,6 +505,204 @@ export function buildLlmAutoRubricAssessment(
   };
 }
 
+// ── Probeable Question (Advanced Code Test) ──────────────────────────────────
+
+export const probeablePayloadSchema = z.object({
+  functionName: z.string().min(1),
+  functionSignature: z.string().min(1),
+  problemStatement: z.string().min(1),
+  inputVariable: z.string().min(1),
+  inputVariableAnnotation: z.string().min(1),
+  defaultInputValue: z.string().min(1),
+  referenceSolution: z.string().min(1),
+  unitTests: z.string().min(1),
+  name: z.string().optional(),
+  points: z.number().int().nonnegative().default(20),
+  maxAttemptsCount: z.number().int().nonnegative().default(0),
+  timeoutSeconds: z.number().int().positive().default(40),
+  guidance: z.string().default(''),
+  lo: z.string().default(''),
+  blooms: z.string().default(''),
+});
+
+export type ProbeablePayload = z.infer<typeof probeablePayloadSchema>;
+
+export interface ProbeableCreateResult {
+  taskId: string;
+  jsonPath: string;
+  embedLine: string;
+  studentFilePath: string;
+  probeScriptPath: string;
+  unitTestPath: string;
+  probeButtonCommand: string;
+  runButtonCommand: string;
+  suggestedPageMarkdown: string;
+}
+
+function indentLines(text: string, spaces: number): string {
+  const pad = ' '.repeat(spaces);
+  return text
+    .split('\n')
+    .map((line) => (line.trim() ? pad + line : line))
+    .join('\n');
+}
+
+function buildProbeableAssessment(
+  raw: unknown,
+  taskId: string,
+  workspace: string,
+): ProbeableCreateResult & { json: object; studentFileContent: string; probeScriptContent: string; unitTestContent: string } {
+  const p = probeablePayloadSchema.parse(raw);
+  const fn = p.functionName;
+
+  // Relative paths (workspace-relative)
+  const studentFilePath = `code/functions/probeable_${fn}.py`;
+  const probeScriptPath = `.guides/probeable_questions/probe_${fn}.py`;
+  const unitTestPath = `.guides/secure/unit_tests/probeable_questions/${fn}_test.py`;
+
+  // Student file — has the input variable and function stub with freeze block
+  const studentFileContent = [
+    `# Probe ${fn}: Modify only the ${p.inputVariable} values to test edge cases`,
+    ``,
+    `${p.inputVariable}: ${p.inputVariableAnnotation} = ${p.defaultInputValue}`,
+    ``,
+    `${p.functionSignature}`,
+    `  # Replace 'pass' with your solution`,
+    `  pass`,
+    ``,
+    ``,
+    ``,
+    `# FREEZE CODE BEGIN`,
+    `if __name__=="__main__":`,
+    `  print(f"${p.inputVariable} = {${p.inputVariable}} , result = {${fn}(${p.inputVariable})}")`,
+    `# FREEZE CODE END`,
+  ].join('\n');
+
+  // Probe script — embeds the reference solution inside check_import_and_probe
+  const indentedSolution = indentLines(p.referenceSolution.trimEnd(), 4);
+  const moduleName = `probeable_${fn}`;
+  const logFile = `${workspace}/code/functions/probeable_${fn}_io_logs.txt`;
+  const probeScriptContent = [
+    `import sys`,
+    `sys.path.append("${workspace}/code/functions/")`,
+    ``,
+    `class MissingVariableError(Exception):`,
+    `  def __str__(self):`,
+    `    return "Error: The required '${p.inputVariable}' variable is missing. Please declare '${p.inputVariable}' as a ${p.inputVariableAnnotation}."`,
+    ``,
+    ``,
+    `def check_import_and_probe():`,
+    `  try:`,
+    `    from ${moduleName} import ${p.inputVariable}`,
+    ``,
+    `${indentedSolution}`,
+    ``,
+    `    if __name__ == "__main__":`,
+    `      log_file = "${logFile}"`,
+    `      result = ${fn}(${p.inputVariable})`,
+    `      with open(log_file, "a") as f:`,
+    `        f.write(f"${p.inputVariable} = {${p.inputVariable}} , result = {result}\\n")`,
+    `      with open(log_file, "r") as f:`,
+    `        for line in f.readlines():`,
+    `          print(line)`,
+    ``,
+    `  except ImportError:`,
+    `    raise MissingVariableError()`,
+    `try:`,
+    `  check_import_and_probe()`,
+    `except MissingVariableError as e:`,
+    `  print(e)`,
+    `  sys.exit(1)`,
+  ].join('\n');
+
+  // Assessment JSON
+  const codeEnvConfig = JSON.stringify({
+    type: 'python',
+    subtype: 'unittest',
+    files: [unitTestPath],
+    maxPoints: p.points,
+    timeout: p.timeoutSeconds,
+    executable: 'python3',
+    pythonwd: '.guides/secure/unit_tests/probeable_questions',
+    partialPoints: false,
+  });
+
+  const assessmentJson = {
+    type: 'test',
+    taskId,
+    source: {
+      name: p.name ?? fn,
+      showName: false,
+      instructions: '**Submit your work for evaluation**',
+      command: 'python /usr/share/codio/assessments/assessments.py',
+      codeEnvConfig,
+      pythonPath: join(workspace, 'code', 'functions'),
+      timeoutSeconds: p.timeoutSeconds,
+      guidance: p.guidance,
+      showGuidanceAfterResponseOption: { type: 'Never' },
+      maxAttemptsCount: p.maxAttemptsCount,
+      points: p.points,
+      arePartialPointsAllowed: false,
+      useMaximumScore: false,
+      metadata: {
+        tags: [{ name: 'Assessment Type', value: 'Advanced Code Test' }],
+        files: [studentFilePath],
+        opened: [{ type: 'file', panelNumber: 0, content: studentFilePath }],
+      },
+      bloomsObjectiveLevel: p.blooms,
+      learningObjectives: p.lo,
+    },
+  };
+
+  const probeButtonCommand = `python3 ${probeScriptPath}`;
+  const runButtonCommand = `python3 ${studentFilePath}`;
+  const embedLine = `{Check It!|assessment}(${taskId})`;
+
+  // Suggested guide page markdown for the orchestrator to pass to @page-author
+  const suggestedPageMarkdown = [
+    `${p.problemStatement}`,
+    ``,
+    `#### Probing the solution to find edge cases`,
+    ``,
+    `You have the ability to 'probe' the solution. Modify the values in \`${p.inputVariable}\` to check the *expected* return value and discover edge cases. You will see the results of all your inputs.`,
+    ``,
+    `|||warning`,
+    `## \`${fn}\` code`,
+    ``,
+    `Probing the solution will run the code in the editor. If the code in your file has syntax errors, probing will not work.`,
+    ``,
+    `Pro-tip: Leave only the \`pass\` keyword in the \`${fn}\` function while probing.`,
+    `|||`,
+    ``,
+    `{Probe Solution}(${probeButtonCommand})`,
+    ``,
+    ``,
+    `## Complete the function`,
+    ``,
+    `Now that you have probed the solution, write your code and complete the \`${fn}\` function.`,
+    ``,
+    `{Run it !}(${runButtonCommand})`,
+    ``,
+    `${embedLine}`,
+  ].join('\n');
+
+  return {
+    taskId,
+    jsonPath: '',  // replaced by caller after writing
+    embedLine,
+    studentFilePath,
+    probeScriptPath,
+    unitTestPath,
+    probeButtonCommand,
+    runButtonCommand,
+    suggestedPageMarkdown,
+    json: assessmentJson,
+    studentFileContent,
+    probeScriptContent,
+    unitTestContent: p.unitTests,
+  };
+}
+
 // ── Dispatcher ──────────────────────────────────────────────────────────────
 
 export const createAssessmentInputSchema = z.discriminatedUnion('type', [
@@ -532,18 +731,27 @@ export const createAssessmentInputSchema = z.discriminatedUnion('type', [
     workspace: z.string().min(1),
     payload: z.unknown(),
   }),
+  z.object({
+    type: z.literal('probeable-question-act'),
+    workspace: z.string().min(1),
+    payload: z.unknown(),
+  }),
 ]);
 
-export interface CreateAssessmentResult {
-  taskId: string;
-  jsonPath: string;
-  embedLine: string;
-}
+export type CreateAssessmentResult =
+  | { taskId: string; jsonPath: string; embedLine: string }
+  | ProbeableCreateResult;
 
 export async function createAssessmentHandler(
   raw: unknown,
 ): Promise<CreateAssessmentResult> {
-  const input = createAssessmentInputSchema.parse(raw);
+  const input = createAssessmentInputSchema.parse(
+    typeof raw === 'string' ? JSON.parse(raw) : raw,
+  );
+  // LLMs sometimes JSON-stringify the payload field — normalise it here so
+  // every branch can safely pass input.payload to its schema parser.
+  const payload: unknown =
+    typeof input.payload === 'string' ? JSON.parse(input.payload) : input.payload;
   const { assessments, workspace } = resolveCodioPaths({
     directory: input.workspace,
   });
@@ -560,13 +768,13 @@ export async function createAssessmentHandler(
 
   if (input.type === 'multiple-choice') {
     const taskId = generateTaskId('multiple-choice');
-    json = buildMcqAssessment(input.payload, taskId);
+    json = buildMcqAssessment(payload, taskId);
     name = json.source.name || taskId;
   } else if (input.type === 'code-output-compare') {
     const taskId = generateTaskId('code-output-compare');
-    json = buildCodeTestAssessment(input.payload, taskId);
+    json = buildCodeTestAssessment(payload, taskId);
     name = (json.source.name as string) || taskId;
-    const parsed = codeTestPayloadSchema.parse(input.payload);
+    const parsed = codeTestPayloadSchema.parse(payload);
     if (parsed.starter_file_path && parsed.starter_file_content !== undefined) {
       codeStarter = {
         path: parsed.starter_file_path,
@@ -575,18 +783,42 @@ export async function createAssessmentHandler(
     }
   } else if (input.type === 'fill-in-the-blanks') {
     const taskId = generateTaskId('fill-in-the-blanks');
-    json = buildFitbAssessment(input.payload, taskId);
+    json = buildFitbAssessment(payload, taskId);
     name = (json.source.name as string) || taskId;
   } else if (input.type === 'parsons-puzzle') {
     const taskId = generateTaskId('parsons-puzzle');
-    json = buildParsonsAssessment(input.payload, taskId);
+    json = buildParsonsAssessment(payload, taskId);
     name = json.source.name || taskId;
   } else if (input.type === 'llm-based-auto-rubric') {
     const taskId = generateTaskId('llm-based-auto-rubric');
-    json = buildLlmAutoRubricAssessment(input.payload, taskId);
+    json = buildLlmAutoRubricAssessment(payload, taskId);
     name = json.source.name || taskId;
-    const parsed = llmAutoRubricPayloadSchema.parse(input.payload);
+    const parsed = llmAutoRubricPayloadSchema.parse(payload);
     llmSolutions = parsed.solutions;
+  } else if (input.type === 'probeable-question-act') {
+    const taskId = generateTaskId('probeable-question-act');
+    const built = buildProbeableAssessment(payload, taskId, workspace);
+    const jsonPath = join(assessments, `${taskId}.json`);
+    // Atomic write of assessment JSON
+    try {
+      writeFileSync(jsonPath, `${JSON.stringify(built.json, null, 2)}\n`, { flag: 'wx' });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`taskId collision at ${jsonPath}`);
+      throw err;
+    }
+    // Student file (atomic — fails if functionName already used)
+    const studentAbs = join(workspace, built.studentFilePath);
+    mkdirSync(dirname(studentAbs), { recursive: true });
+    writeFileSync(studentAbs, built.studentFileContent, { flag: 'wx' });
+    // Probe script
+    const probeAbs = join(workspace, built.probeScriptPath);
+    mkdirSync(dirname(probeAbs), { recursive: true });
+    writeFileSync(probeAbs, built.probeScriptContent, { flag: 'wx' });
+    // Unit test file (in .guides/secure/ — hidden from students)
+    const unitTestAbs = join(workspace, built.unitTestPath);
+    mkdirSync(dirname(unitTestAbs), { recursive: true });
+    writeFileSync(unitTestAbs, built.unitTestContent, { flag: 'wx' });
+    return { ...built, jsonPath };
   } else {
     throw new Error(
       `unsupported assessment type: ${(input as { type: string }).type}`,

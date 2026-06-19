@@ -16,6 +16,11 @@ describe('generateTaskId', () => {
     expect(id).toMatch(new RegExp(`^${type}-[1-9][0-9]{9}$`));
   });
 
+  test('probeable-question-act produces test- prefix', () => {
+    const id = generateTaskId('probeable-question-act');
+    expect(id).toMatch(/^test-[1-9][0-9]{9}$/);
+  });
+
   test('produces unique values', () => {
     const ids = Array.from({ length: 100 }, () =>
       generateTaskId('multiple-choice'),
@@ -29,6 +34,7 @@ describe('isTaskId', () => {
     expect(isTaskId('multiple-choice-1234567890')).toBe(true);
     expect(isTaskId('code-output-compare-9876543210')).toBe(true);
     expect(isTaskId('fill-in-the-blanks-1029384756')).toBe(true);
+    expect(isTaskId('test-2438580832')).toBe(true);
   });
 
   test('rejects leading-zero first digit', () => {
@@ -47,15 +53,13 @@ describe('isTaskId', () => {
 
 describe('parseTaskIdType', () => {
   test('extracts the assessment type from a valid id', () => {
-    expect(parseTaskIdType('multiple-choice-1234567890')).toBe(
-      'multiple-choice',
-    );
-    expect(parseTaskIdType('code-output-compare-1234567890')).toBe(
-      'code-output-compare',
-    );
-    expect(parseTaskIdType('fill-in-the-blanks-1234567890')).toBe(
-      'fill-in-the-blanks',
-    );
+    expect(parseTaskIdType('multiple-choice-1234567890')).toBe('multiple-choice');
+    expect(parseTaskIdType('code-output-compare-1234567890')).toBe('code-output-compare');
+    expect(parseTaskIdType('fill-in-the-blanks-1234567890')).toBe('fill-in-the-blanks');
+  });
+
+  test('reverse-maps test- prefix to probeable-question-act', () => {
+    expect(parseTaskIdType('test-2438580832')).toBe('probeable-question-act');
   });
 
   test('returns null on malformed input', () => {

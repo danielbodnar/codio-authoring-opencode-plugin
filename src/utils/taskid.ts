@@ -5,7 +5,8 @@ export type AssessmentType =
   | 'code-output-compare'
   | 'fill-in-the-blanks'
   | 'parsons-puzzle'
-  | 'llm-based-auto-rubric';
+  | 'llm-based-auto-rubric'
+  | 'probeable-question-act';
 
 export const ASSESSMENT_TYPES: AssessmentType[] = [
   'multiple-choice',
@@ -13,21 +14,36 @@ export const ASSESSMENT_TYPES: AssessmentType[] = [
   'fill-in-the-blanks',
   'parsons-puzzle',
   'llm-based-auto-rubric',
+  'probeable-question-act',
 ];
 
-const TASKID_RE = new RegExp(`^(${ASSESSMENT_TYPES.join('|')})-[1-9][0-9]{9}$`);
+// Types whose taskId prefix differs from the type name.
+// probeable-question-act uses Codio's native 'test' prefix.
+const TASKID_PREFIX: Partial<Record<AssessmentType, string>> = {
+  'probeable-question-act': 'test',
+};
 
-// Type-agnostic regex used by validator to detect *any* type prefix.
-// Updating ASSESSMENT_TYPES extends both generators and detection.
+// Reverse map: taskId prefix → AssessmentType (for types with custom prefixes).
+const PREFIX_TO_TYPE: Partial<Record<string, AssessmentType>> = {
+  test: 'probeable-question-act',
+};
+
+// All unique taskId prefixes (type name or custom override).
+const ALL_PREFIXES = [...new Set(ASSESSMENT_TYPES.map((t) => TASKID_PREFIX[t] ?? t))];
+
+const TASKID_RE = new RegExp(`^(${ALL_PREFIXES.join('|')})-[1-9][0-9]{9}$`);
+
+// Type-agnostic regex used by the validator to detect any assessment embed in markdown.
 export const ANY_TASKID_RE = new RegExp(
-  `(?:${ASSESSMENT_TYPES.join('|')})-[1-9][0-9]{9}`,
+  `(?:${ALL_PREFIXES.join('|')})-[1-9][0-9]{9}`,
   'g',
 );
 
 export function generateTaskId(type: AssessmentType): string {
+  const prefix = TASKID_PREFIX[type] ?? type;
   const first = randomInt(1, 10);
   const rest = randomInt(0, 1_000_000_000).toString().padStart(9, '0');
-  return `${type}-${first}${rest}`;
+  return `${prefix}-${first}${rest}`;
 }
 
 export function isTaskId(value: string): boolean {
@@ -37,6 +53,8 @@ export function isTaskId(value: string): boolean {
 export function parseTaskIdType(value: string): AssessmentType | null {
   const m = value.match(/^([a-z-]+)-[1-9][0-9]{9}$/);
   if (!m) return null;
-  const candidate = m[1] as AssessmentType;
+  const prefix = m[1] ?? '';
+  if (PREFIX_TO_TYPE[prefix]) return PREFIX_TO_TYPE[prefix]!;
+  const candidate = prefix as AssessmentType;
   return ASSESSMENT_TYPES.includes(candidate) ? candidate : null;
 }
