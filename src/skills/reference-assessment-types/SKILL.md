@@ -411,6 +411,22 @@ Pro-tip: Leave only `pass` in the `{functionName}` function while probing.
 {Check It!|assessment}(test-XXXXXXXXXX)
 ```
 
+### Unit Test Import Rule
+
+**Never use `from code.functions.probeable_{functionName} import ...`** in the `unitTests` string. Python's built-in `code` module shadows the `code/` directory, causing a `ModuleNotFoundError: No module named 'code.functions'` at runtime.
+
+Always use a `sys.path` injection instead:
+
+```python
+import sys
+import unittest
+sys.path.insert(0, '/home/codio/workspace/code/functions')
+from probeable_{functionName} import {functionName}
+```
+
+This pattern must appear at the top of every `unitTests` string, before any test class definition.
+
+
 ### File naming
 
 Files are named by `functionName` (no sequential exercise numbers). If a student or probe file with the same `functionName` already exists, the tool throws a collision error — choose a unique function name per question.
